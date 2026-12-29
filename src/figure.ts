@@ -21,7 +21,7 @@ export function figureSvg(f: Figure, year: number, w = 1000, h = 780, landscape 
     const first = Date.UTC(year, 0, 1);
     for (let m = 0; m < 12; m++) {
       const x = (m % columns) * cw,
-        y = Math.floor(m / columns) * ch;
+        y = 1 + Math.floor(m / columns) * ch;
       const start = Date.UTC(year, m, 1),
         offset = (new Date(start).getUTCDay() + 6) % 7;
       items.push(type(x + 1, y + th * 1.36, two(m + 1), 47, x0 - 13, "start", ink, 0.05, true));

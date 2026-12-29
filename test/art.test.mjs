@@ -1,10 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { illustrateStories, portraitCatalog, portraitFor, portraits, storyIds, storyArt } from "../dist/art.js";
+import {
+  illustrateStories,
+  portraitCatalog,
+  portraitFor,
+  portraits,
+  storyArt,
+  storyIds,
+  storyScenes,
+} from "../dist/art.js";
 import { compose, checkPublic, display, verify } from "../dist/content/compose.js";
 import { editorBrief } from "../dist/content/editor.js";
 import { review } from "./fixtures.mjs";
+import { poster } from "../dist/poster.js";
 import { renderHtml, renderPng } from "../dist/render.js";
 
 const read = (name) => JSON.parse(readFileSync("examples/" + name + ".json", "utf8"));
@@ -90,6 +99,24 @@ test("手选故事图优先保留，自动选图避开同题重复。图表月�
     w.stories.map((s) => s.art),
   );
   assert.deepEqual(verify(facts, w), w);
+});
+
+test("审稿提示内置字库没有的字，选题和审稿都说明插图画了什么", () => {
+  const d = structuredClone(draft);
+  assert.ok(!review(facts, d).warnings.some((w) => w.message.includes("字库")));
+  d.stories[0].title = "机器还没打烊";
+  assert.match(review(facts, d).warnings.find((w) => w.message.includes("字库")).message, /「烊」/);
+  assert.deepEqual(Object.keys(storyScenes), storyIds);
+  const days = editorBrief(facts, true).choices.find((c) => c.id === "annual.days");
+  assert.equal(days.picture, storyScenes.calendar);
+  for (const p of review(facts, d).pages) assert.equal(p.picture, storyScenes[p.art]);
+});
+
+test("没有图表的海报也给大数加千分位", () => {
+  const r = display(compose(facts, draft));
+  const { figure, scene, ...story } = r.stories[0];
+  const svg = poster({ ...r, stories: [{ ...story, value: 19607, unit: "次 Bash" }] }, 1, {}, {});
+  assert.match(svg, />19,607 次 Bash</);
 });
 
 test("模型冠军和年度称号分别用图。整份年报和称号卡指向同一角色", async () => {

@@ -120,6 +120,11 @@ const recipes: Record<string, Recipe> = {
     10,
   ],
   "claude.compress": ["前情提要也要压缩", "Claude 有 {auto} 次自动压缩、{manual} 次手动压缩。\n翻篇也是一门手艺。"],
+  "claude.maxChildren": [
+    "这段对话人手充足",
+    "同一段 Claude Code 对话，陆续叫来这么多助手。\n主助手点名，得点到中午。",
+    5,
+  ],
   "claude.crew": ["一个文件挤满了人", "这些身份都读过或改过同一个路径。\n文件门口该放台取号机了。", 2],
   "history.extraDays": [
     "Claude 的隐藏出勤表",

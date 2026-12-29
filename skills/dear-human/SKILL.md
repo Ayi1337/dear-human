@@ -12,7 +12,7 @@ description: 用 Dear Human 从本机 Coding Agent 日志或已有 facts.json �
 - 已经有 `choices` 就直接写稿。已经有 `facts.json`，或者只是改稿，不要重新统计，运行 `dear-human brief --dir "报告目录"` 读选题，并核对年份。
 - 从头做时运行 `dear-human collect`。它会新建 `~/.dear-human/年份-随机后缀/`，返回这个目录 `dir`、草稿路径 `draft` 和选题。用户指定过年份、来源、时区或截止时间，就加上 `--year`、`--sources`、`--tz`、`--until`。用模拟 HOME 时必须写 `--home`，否则读到的是用户真实的日志。
 - 用户明确同意才加 `--phrases`。用户给了币种和全年实付金额才加 `--paid CNY:123.45`，照原值填，不要和日志估价相加。不要打开原始会话去找笑话。
-- 每个候选里，`headline` 和 `chart` 是读者已经能看到的大字和图表，`meaning` 解释这个数字的意思，`fields` 是这一页能引用的字段和填好后的样子。候选不够用时加 `--all`。某一轮的笑点不够具体，就用 `episode` 找同一轮的其他候选，选字段最合适的一条。
+- 每个候选里，`headline` 和 `chart` 是读者已经能看到的大字和图表，`meaning` 解释这个数字的意思，`fields` 是这一页能引用的字段和填好后的样子，`picture` 是默认插图画的内容。候选不够用时加 `--all`。某一轮的笑点不够具体，就用 `episode` 找同一轮的其他候选，选字段最合适的一条。
 - 用户说要几个故事就做几个。数据够的时候，活跃天数、Token、常用模型、金额和具体某一轮的事都放一些。每个 `group` 和非空的 `episode` 只能选一次，也不要换张图讲同一件事。数据少就做短一点，缺了什么只在交付时说。
 - 没有候选，或者要核对统计范围时，看 `dear-human inspect --dir "报告目录"`。年度合计以 `annual` 为准，各工具自己的记录可能和它重叠，不要相加。不要拿示例充数。
 
@@ -57,7 +57,7 @@ description: 用 Dear Human 从本机 Coding Agent 日志或已有 facts.json �
 | 称号 | 9 字符 |
 | 签名 | 填好数字后 42 字符、两行 |
 
-签名里有字段时，`personaFact` 要指向一个已经选中的故事，没有就省略。`persona.portrait` 从 `portraits` 里选一幅和称号笑点对得上的，自己起的称号也要选。故事的 `art` 默认省略，用户指定了再填。
+签名里有字段时，`personaFact` 要指向一个已经选中的故事，没有就省略。`persona.portrait` 从 `portraits` 里选一幅和称号笑点对得上的，自己起的称号也要选。故事的 `art` 默认省略，用户指定了再填。写笑点时对照 `picture`，别让文案和画面打架。
 
 ```json
 {
@@ -80,7 +80,7 @@ dear-human compose --dir "报告目录" --page N --open
 
 它会检查 `draft.json`，通过后生成网页、称号卡和这一页的海报。没有图形界面或用户不想打开时，去掉 `--open`。也可以用 `--draft -` 从标准输入传稿，成功后会存成草稿。
 
-有 `errors` 时不会生成文件，逐条改好再运行一次，`warnings` 也要看。然后核对 `pages` 的文案和插图，并从 `titleCheck` 确认称号的依据已经放进主线。改稿只改草稿，不要再运行 `run`，它会换回内置文案。
+有 `errors` 时不会生成文件，逐条改好再运行一次，`warnings` 也要看。提示字库缺字时，换个说法，不然图片里那一行会变成另一种字体。然后核对 `pages` 的文案和 `picture`，几页撞了同一张插图时，程序会自动换掉一张。再看 `titleCheck.included`，它是 `true` 就说明称号的依据已经放进主线。自己起的称号不在候选里，`eligible` 会是 `false`，不用管。改稿只改草稿，不要再运行 `run`，它会换回内置文案。
 
 要改 `run` 做出的年报时，目录里还没有草稿，先从 `wrapped.json` 抄一份：
 

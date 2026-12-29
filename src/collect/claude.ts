@@ -73,11 +73,12 @@ export async function claude(
       "天",
       historyDays.size,
     );
+  // 子助手的日志在 <会话>/subagents 里，工作流派出的还要再深两层。
   const files = roots.flatMap((root) => {
     const dir = join(root, "projects");
-    const found = find(dir, 3, /\.jsonl(?:\.(?:gz|zstd?))?$/, stats).filter((p) => {
+    const found = find(dir, 5, /\.jsonl(?:\.(?:gz|zstd?))?$/, stats).filter((p) => {
       const a = p.slice(dir.length + 1).split(sep);
-      return a.length === 2 || (a.length === 4 && a[2] === "subagents" && a[3].startsWith("agent-"));
+      return a.length === 2 || (a.length > 3 && a[2] === "subagents" && a.at(-1)!.startsWith("agent-"));
     });
     const path = join(root, "stats-cache.json");
     if (existsSync(path)) {
@@ -219,9 +220,11 @@ export async function claude(
   const daily = dates.size;
   const scope = `Claude Code · ${sessions.size} 个会话，${daily} 个日期有原生用量`;
   const offer = book.at("claude", scope);
+  const crews = [...children.values()].map((v) => v.size);
   book.overview.claude = {
     sessions: sessions.size,
     agents: agents.size,
+    squadRoots: crews.filter((n) => n > 1).length,
     tools: tools.size,
     messages: usage.size,
     tokens,
@@ -266,7 +269,8 @@ export async function claude(
       "ccCrew",
       "同一 sessionId 中不同 agentId 数的峰值，不代表并发",
       "个子 Agent",
-      high([...children.values()].map((v) => v.size)),
+      high(crews),
+      { total: agents.size, roots: crews.length },
     );
     offer(
       "claude.childPct",

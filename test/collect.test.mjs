@@ -240,6 +240,27 @@ test("Claude 流式分块、工具去重、压缩及 CC Switch 归档补日", as
   assert.ok(!JSON.stringify(f).includes("CANARY"));
 });
 
+test("Claude 工作流派出的助手也计入用量，流程日志不算", async (t) => {
+  const h = temp(t);
+  const reply = (id, agentId) => ({
+    type: "assistant",
+    sessionId: "s",
+    timestamp: date,
+    agentId,
+    message: { id, usage: { input_tokens: 10, output_tokens: 5 }, content: [] },
+  });
+  const agents = ".claude/projects/f/s/subagents/";
+  log(h, ".claude/projects/f/s.jsonl", [reply("main")]);
+  log(h, agents + "agent-a.jsonl", [reply("a", "a")]);
+  log(h, agents + "workflows/wf_1/agent-b.jsonl", [reply("b", "b")]);
+  log(h, agents + "workflows/wf_1/journal.jsonl", [reply("journal", "c")]);
+  const f = await run(h, { sources: ["claude"] });
+  assert.equal(f.overview.claude.messages, 3);
+  assert.equal(f.overview.claude.tokens, 45);
+  assert.equal(f.overview.claude.agents, 2);
+  assert.equal(f.overview.claude.squadRoots, 1);
+});
+
 test("Claude 的命令输出、压缩摘要和中断提示不算机主发的消息", async (t) => {
   const h = temp(t);
   const say = (content, extra) => ({

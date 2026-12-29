@@ -74,7 +74,7 @@ export function poster(
     layers.push(
       type(44, 232, story.title, 112, 977),
       swish(49, 457, 810),
-      type(47, 433, story.value + " " + story.unit, 182, 972),
+      type(47, 433, story.value.toLocaleString("en-US", { maximumFractionDigits: 3 }) + " " + story.unit, 182, 972),
       img(129, 702, 820),
     );
     page.body.split("\n").forEach((s, i) => layers.push(type(48, 551 + i * 63, s, 46, 979)));

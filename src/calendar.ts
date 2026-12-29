@@ -70,7 +70,7 @@ export function calendarPoster(data: Calendar, year: number, art: string) {
     type(42, 238, "年度模型月历", 121, 716, "start", ink, 0.065),
     label(51, 307, 342, 69, data.title),
     type(439, 353, data.months.length + " 个月", 37, 242),
-    `<image x="${extras ? 685 : 773}" y="${extras ? 114 : 136}" width="${extras ? 366 : 278}" height="${extras ? 293 : 222}" xlink:href="${art}"/>`,
+    `<image x="773" y="136" width="278" height="222" xlink:href="${art}"/>`,
     hero,
   ];
   return close(1080, 1440, parts.join(""), "年度模型月历").replace("<svg ", '<svg width="1080" height="1440" ');

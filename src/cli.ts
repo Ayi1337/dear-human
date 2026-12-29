@@ -262,7 +262,8 @@ async function main() {
       let i = 0;
       for await (const image of renderPages(report)) write(join(folder, index(i++)), image);
       for (const [n, s] of more.entries()) write(join(folder, "extra-" + index(n)), await renderBonus(report, s));
-      if (report.receipt) write(join(folder, "receipt-hidden.png"), await renderPng(report, "receipt", true));
+      if (report.receipt?.paid || report.receipt?.estimatedCents != null)
+        write(join(folder, "receipt-hidden.png"), await renderPng(report, "receipt", true));
       if (calendar) write(join(folder, "model-calendar.png"), calendar);
       console.log(folder);
       return;

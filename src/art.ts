@@ -31,6 +31,39 @@ export const storyColors = {
   peak: "#ffd3c8",
 } as const;
 type Illustration = keyof typeof storyColors;
+// 写稿时看不到图，用这些说明避免文案和画面打架。
+export const storyScenes: Record<Illustration, string> = {
+  team: "一群小电脑围着它欢呼",
+  night: "戴着睡帽，一手闹钟一手咖啡",
+  movie: "戴红贝雷帽，举着场记板，脚边是胶片",
+  paper: "吐出一长串打印纸",
+  repair: "扛着扳手，旁边是工具箱",
+  coffee: "拔掉插头，闭眼捧着咖啡",
+  detective: "戴侦探帽，举着放大镜看材料",
+  calendar: "在日历上打勾",
+  rookie: "举着新人工牌，胸前戴大红花",
+  wallet: "打开空钱包，飞出一只飞蛾",
+  repeat: "戴着眼镜看书",
+  bindery: "用胶带修补一本旧书",
+  prize: "戴王冠、披斗篷，举着星星权杖",
+  keys: "用力按一颗巨大的 Tab 键",
+  camera: "举着相机，旁边是刚打印的照片",
+  painter: "戴贝雷帽，拿着画笔和调色盘",
+  meeting: "三台小电脑围着圆桌开会",
+  slice: "两手抓着披萨，正在吃",
+  summit: "登上雪山，举着红旗",
+  timer: "戴着目镜修怀表",
+  beeper: "瞪大眼睛，按下红色呼叫铃",
+  launch: "骑着火箭起飞",
+  power: "满头大汗，给大电池插电",
+  scale: "端着天平，两边放着积木",
+  standby: "抱着枕头睡着了，插头已经拔掉",
+  baton: "两台电脑接力跑，正在交棒",
+  juggle: "抛接扳手、螺丝刀和插头",
+  identity: "举着面具，贴着假胡子，挂着工牌",
+  duet: "左右手各举一个闹钟",
+  peak: "顶着冰袋冒热气，仪表指针打到红区",
+};
 export const storyIds = Object.keys(storyColors) as Illustration[];
 
 // 顺序只影响关键词重叠时的选择。命名过的角色先精确匹配。
@@ -244,6 +277,7 @@ const subjects: Record<Illustration, string[]> = {
     "agents.children",
     "agents.maxBurst",
     "agents.maxFamily",
+    "claude.maxChildren",
     "claude.crew",
     "route.saved",
   ],

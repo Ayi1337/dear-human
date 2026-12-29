@@ -3,7 +3,7 @@ import type { Facts, Fact } from "../types.js";
 import { recipe } from "./recipes.js";
 
 export const criteria: Record<Portrait, string> = {
-  foreman: "至少十二个助手，至少三段根对话带过多人团队，且组队对话占派单对话的四分之一以上。",
+  foreman: "Codex 或 Claude Code 里至少十二个助手，至少三段对话带过多人团队，且组队对话占派单对话的四分之一以上。",
   dispatcher: "至少三个夜晚在 Codex 和 Claude Code 之间快速切换，夜间换端至少六次且占三成。",
   courier: "短指令带动工具的回合至少八轮，占三成以上，主要是轻量派单。",
   mini: "少量输入集中在一两段对话，或仅有极少使用日。",
@@ -41,21 +41,23 @@ export function awards(f: Facts) {
   const cx = f.overview.codex ?? {},
     cc = f.overview.claude ?? {};
   const turns = cx.completed ?? values("work.turns").n ?? 0;
-  const children = values("agents.children"),
-    roots = children.roots,
-    org = frac(roots, cx.threads);
-  const teams = cx.squadRoots >= 3 && cx.squadRoots >= roots / 4;
-  if (children.n >= 12 && roots >= 3 && teams) {
+  function foreman(fact: string, field: string, threads: number, squads: number) {
+    const v = values(fact),
+      { roots, grandchildren = 0 } = v;
+    if (!(v[field] >= 12 && roots >= 3 && squads >= 3 && squads >= roots / 4)) return false;
     add(
       "foreman",
-      "agents.children",
-      64 + points(roots, 16, 12) + points(org, 0.5, 12) + points(children.grandchildren, 12, 9),
-      roots + " 段根对话共派出 " + children.n + " 个助手，" + cx.squadRoots + " 段有多人团队",
-      children.grandchildren
+      fact,
+      64 + points(roots, 16, 12) + points(frac(roots, threads), 0.5, 12) + points(grandchildren, 12, 9),
+      roots + " 段对话共派出 " + v[field] + " 个助手，" + squads + " 段有多人团队",
+      grandchildren
         ? "派出 {n} 个 AI 助手。\n{grandchildren} 个是助手招的。"
-        : "{roots} 段对话，叫来 {n} 个助手。\n聊天框里开了个工地。",
+        : "{roots} 段对话，叫来 {" + field + "} 个助手。\n聊天框里开了个工地。",
     );
+    return true;
   }
+  if (!foreman("agents.children", "n", cx.threads, cx.squadRoots))
+    foreman("claude.maxChildren", "total", cc.sessions, cc.squadRoots);
 
   const dispatch = values("clock.switch"),
     share = frac(dispatch.night, dispatch.n);
@@ -232,8 +234,8 @@ export function awards(f: Facts) {
       "artist",
       "image.agy",
       55 + points(agy.n, 100, 18) + points(agy.days, 24, 12),
-      "agy 在 " + agy.days + " 天里调用生图 " + agy.n + " 次",
-      "agy 接了 {n} 次生图请求。\n画架都搬进了终端。",
+      "Antigravity 在 " + agy.days + " 天里调用生图 " + agy.n + " 次",
+      "Antigravity 接了 {n} 次生图请求。\n画架都搬进了终端。",
     );
   else if (census.n >= 30)
     add(

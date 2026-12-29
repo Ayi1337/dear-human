@@ -14,7 +14,6 @@ const normalize = (input: number[]) => {
 };
 const brands: Record<string, string> = {
   ...Object.fromEntries(clientIds.map((id) => [clientName(id), clients[id]])),
-  agy: "agy",
   "deepseek-flash": "DeepSeek Flash",
   "codex-auto-review": "自动审核",
 };

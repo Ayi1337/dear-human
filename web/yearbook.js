@@ -32,7 +32,7 @@ function bookTabs({ el, line, text, sheet, fmt, selectedMonth }) {
   const clients = {
     codex: "Codex",
     claude: "Claude Code",
-    agy: "agy",
+    agy: "Antigravity",
     opencode: "OpenCode",
     grokbuild: "Grok Build",
     magpie: "Magpie",
@@ -289,7 +289,7 @@ function bookTabs({ el, line, text, sheet, fmt, selectedMonth }) {
         if (m.pairs) line("服务和工具组合", m.servers + " 个服务 · " + m.pairs + " 种组合");
         for (const row of m.top) line(client(row.name), fmt(row.count) + " 次");
       }
-      if (m.agy) line("agy", fmt(m.agy.responses) + " 次回复");
+      if (m.agy) line("Antigravity", fmt(m.agy.responses) + " 次回复");
     };
     select.onchange();
   }
@@ -335,7 +335,7 @@ function bookTabs({ el, line, text, sheet, fmt, selectedMonth }) {
     }
     if (m.agy?.calls || m.claudeReads) {
       subtitle("隔壁的画室");
-      if (m.agy?.calls) line("agy 生图工具调用", m.agy.calls + " 次");
+      if (m.agy?.calls) line("Antigravity 生图工具调用", m.agy.calls + " 次");
       if (m.claudeReads) line("Claude Code 读图", m.claudeReads + " 次");
     }
   }

@@ -767,7 +767,7 @@ export function yearbookFacts(y: Yearbook, a: Annual | undefined, year: number, 
     add("image.claude", media.claudeReads, "个图片块", "以工具 ID 回连到 Read 的图片结果，只能证明读图");
   }
   if (media.agy?.calls) {
-    scope = "agy · 主记录";
+    scope = "Antigravity · 主记录";
     add(
       "image.agy",
       media.agy.calls,

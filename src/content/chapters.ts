@@ -224,8 +224,9 @@ export function chapter(h: Fact): Draft["stories"][number] | undefined {
       return item("Claude 逛画展", "Claude Code 这一年看了 {n} 次图。\n下回逛画展，可以给它办张年卡。");
     case "image.agy":
       if (v.days === 1 && v.minutes < 60)
-        return item("agy 限时营业", "{n} 次生图调用，首尾只隔 {minutes} 分 {seconds} 秒。\n开业花篮还在路上。");
-      if (v.n >= 8) return item("画室换了新招牌", "agy 在 {days} 天里接到 {n} 次生图请求。\n调色盘快比键盘忙了。");
+        return item("Antigravity 限时营业", "{n} 次生图调用，首尾只隔 {minutes} 分 {seconds} 秒。\n开业花篮还在路上。");
+      if (v.n >= 8)
+        return item("画室换了新招牌", "Antigravity 在 {days} 天里接到 {n} 次生图请求。\n调色盘快比键盘忙了。");
       return;
     case "launch.first":
       if (v.lag >= 86400 || v.n === 0) return;

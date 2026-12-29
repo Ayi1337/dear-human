@@ -1,5 +1,6 @@
 import { awards, criteria } from "./awards.js";
-import { portraitCatalog } from "../art.js";
+import { portraitCatalog, storyArt, storyScenes } from "../art.js";
+import { missingGlyphs } from "../fonts.js";
 import { z } from "zod";
 import { draftSchema, storyLimit, type Facts, type Fact, type Draft, type Report } from "../types.js";
 import { storyChoices, compose, expand, fromFact, onPage, checkStory } from "./compose.js";
@@ -38,6 +39,7 @@ const meaning: Record<string, string> = {
   "mix.thankTools": "含“谢谢”的 cases 轮单条短消息里，Codex 的工具动作合计 n 次。",
   "clock.user": "机主给 Codex 发消息最多的当地小时，messages 是该小时的消息数。",
   "clock.weekend": "给 Codex 发消息的高峰小时。weekday 对应周一至周五，n 对应周六和周日。",
+  "claude.maxChildren": "n 是助手最多的那段 Claude Code 对话。total 是全年助手总数，来自 roots 段对话。",
   "clock.gap": "在 requestDays 的不同日期按时分合并，minuteTime 没有用量记录。",
 };
 export function editorBrief(f: Facts, all = false) {
@@ -75,6 +77,7 @@ export function editorBrief(f: Facts, all = false) {
         meaning: meaning[h.id] ?? h.scope + " · " + h.basis,
         headline: headline(card),
         chart: card.figure?.title,
+        ...(card.figure?.kind === "race" ? {} : { picture: storyScenes[storyArt(h.id)] }),
         fields: fields(f, h),
       };
     }),
@@ -174,7 +177,15 @@ function reason(e: unknown) {
 export function prepareDraft(f: Facts, raw: unknown) {
   const errors: Notice[] = [],
     warnings: Notice[] = [],
-    pages: { page: number; id: string; headline: string; title: string; body: string; art?: Card["art"] }[] = [];
+    pages: {
+      page: number;
+      id: string;
+      headline: string;
+      title: string;
+      body: string;
+      art?: Card["art"];
+      picture?: string;
+    }[] = [];
   const result = draftSchema.safeParse(raw);
   if (!result.success) {
     for (const i of result.error.issues) {
@@ -207,7 +218,13 @@ export function prepareDraft(f: Facts, raw: unknown) {
   const badge = d.personaFact ? facts.get(d.personaFact) : undefined;
   if (d.personaFact && (!badge || !selected.has(d.personaFact)))
     errors.push({ where: "personaFact", message: "只能绑定主线已选的事实。" });
-  wording(d.persona.name + "\n" + d.persona.tagline, badge, (message) => warnings.push({ where: "persona", message }));
+  const glyphs = (text: string, warn: (msg: string) => void) => {
+    const missing = missingGlyphs(text);
+    if (missing.length) warn("内置字库没有「" + missing.join("") + "」，图片里整行都会换字体。请换个说法。");
+  };
+  const warnTitle = (message: string) => warnings.push({ where: "persona", message });
+  wording(d.persona.name + "\n" + d.persona.tagline, badge, warnTitle);
+  glyphs(d.persona.name + d.persona.tagline, warnTitle);
   for (const [i, s] of d.stories.entries()) {
     const h = facts.get(s.id),
       page = i + 2,
@@ -230,6 +247,7 @@ export function prepareDraft(f: Facts, raw: unknown) {
       checkStory(f.year, card);
       pages.push({ page, id: h.id, headline: headline(card), title: card.title, body: card.body });
       wording(s.title + "\n" + s.body, h, warn);
+      glyphs(card.title + card.body, warn);
     } catch (e) {
       const msg = reason(e);
       fail(msg + (/没有字段|占位符/.test(msg) ? " 可用字段 " + Object.keys(fields(f, h)).join("、") : ""));
@@ -241,13 +259,16 @@ export function prepareDraft(f: Facts, raw: unknown) {
       const report = compose(f, d);
       persona = report.persona;
       const candidates = awards(f),
-        support = candidates.find((c) => c.id === report.persona.portrait);
+        support = candidates.find(
+          (c) => c.id === report.persona.portrait && (!d.personaFact || c.fact === d.personaFact),
+        );
+      const fact = d.personaFact ?? support?.fact;
       titleCheck = {
         eligible: !!support,
         recommended: candidates[0]?.id,
-        fact: support?.fact,
+        fact,
         reason: support?.reason,
-        included: support ? selected.has(support.fact) : false,
+        included: !!fact && selected.has(fact),
       };
       portrait = portraitCatalog.find((item) => item.id === report.persona.portrait);
       if (d.persona.portrait && d.persona.portrait !== persona.portrait)
@@ -256,7 +277,7 @@ export function prepareDraft(f: Facts, raw: unknown) {
           message: "已使用这个称号的专属插图 " + persona.portrait + "，可移除草稿中的编号。",
         });
       for (const [i, story] of report.stories.entries()) {
-        if (story.figure?.kind !== "race") pages[i].art = story.art;
+        if (story.figure?.kind !== "race") Object.assign(pages[i], { art: story.art, picture: storyScenes[story.art] });
       }
       wrapped = report;
     } catch (e) {

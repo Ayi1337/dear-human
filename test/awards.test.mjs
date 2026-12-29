@@ -8,7 +8,7 @@ import { portraitIds } from "../dist/art.js";
 import { awards, criteria } from "../dist/content/awards.js";
 import { autoDraft, compose, display, verify } from "../dist/content/compose.js";
 import { editorBrief } from "../dist/content/editor.js";
-import { review, temp, run } from "./fixtures.mjs";
+import { date, log, review, temp, run } from "./fixtures.mjs";
 
 const mocked = async (t, id, config) => {
   const home = join(temp(t), id);
@@ -58,6 +58,31 @@ test("助手总量、单次并发、每次只带一名助手都不能单独授�
   const shuffled = { ...f, highlights: [...f.highlights].reverse() };
   assert.deepEqual(awards(shuffled), awards(f));
 });
+test("Claude Code 里反复带队也能当包工头，每次只带一名助手不算", async (t) => {
+  const crew = async (sizes) => {
+    const h = temp(t);
+    for (const [s, size] of sizes.entries())
+      for (let i = 0; i < size; i++) {
+        const id = "s" + s + "-" + i;
+        const message = { id, model: "claude-opus-5-5", usage: { input_tokens: 10, output_tokens: 5 }, content: [] };
+        const row = { type: "assistant", sessionId: "s" + s, agentId: id, timestamp: date, message };
+        log(h, ".claude/projects/f/s" + s + "/subagents/agent-" + id + ".jsonl", [row]);
+      }
+    return run(h);
+  };
+  const f = await crew([6, 5, 4]);
+  const title = awards(f).find((x) => x.id === "foreman");
+  assert.equal(title.fact, "claude.maxChildren");
+  const d = {
+    version: 1,
+    persona: { name: "赛博包工头", tagline: title.tagline },
+    personaFact: title.fact,
+    stories: [{ id: title.fact, title: "这段对话人手充足", body: "都是同一段对话叫来的。" }],
+  };
+  assert.match(review(f, d).persona.tagline, /^3 段对话，叫来 15 个助手/);
+  const singles = await crew(Array(14).fill(1));
+  assert.ok(!awards(singles).some((x) => x.id === "foreman"));
+});
 test("同一批换端记录在白天和夜间授予不同称号，缺夜间细分的旧版不推断", async (t) => {
   const day = await mocked(t, "day", { dual: true, days: 36 });
   const night = await mocked(t, "night", { dual: true, days: 36, hours: [2, 3] });
@@ -82,6 +107,8 @@ test("保留手写的角色，审稿分开展示证据与程序建议。换掉�
   assert.equal(result.titleCheck.eligible, false);
   assert.equal(result.titleCheck.recommended, "foreman");
   assert.equal(compose(f, d).persona.portrait, "weekend");
+  d.personaFact = d.stories[0].id;
+  assert.equal(review(f, d).titleCheck.included, true);
   d.personaFact = "annual.model";
   assert.throws(() => compose(f, d), /主线/);
 });
