@@ -15,6 +15,7 @@
     "local-first",
     "agent-skills"
   ],
+  "license": "MIT",
   "type": "module",
   "private": true,
   "engines": {

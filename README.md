@@ -126,6 +126,8 @@ node dist/cli.js export --dir "报告目录" --page web --hide-cost
 
 感谢 [LINUX DO](https://linux.do/) 社区。
 
+项目用 [MIT 许可证](LICENSE)，内置字体按各自的 [SIL OFL 许可证](web/fonts)使用。
+
 ---
 
 ## English
@@ -153,3 +155,5 @@ node dist/cli.js run --open
 ```
 
 Swap `run` for `demo` to try it with fictional data. The [full guide](docs/guide.md) is in Chinese.
+
+Released under the [MIT License](LICENSE). The bundled fonts keep their own [SIL OFL licenses](web/fonts).
