@@ -179,6 +179,10 @@ node dist/cli.js export --dir "报告目录" --page receipt --hide-cost
 
 [数据来源](docs/guide.md#数据来源) · [阅读与导出](docs/guide.md#阅读与导出) · [数据边界](docs/guide.md#数据边界) · [测试与打包](docs/guide.md#验证与分发)
 
+## 社区
+
+感谢 [LINUX DO](https://linux.do/) 社区。
+
 ---
 
 ## English
