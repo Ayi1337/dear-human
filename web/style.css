@@ -431,13 +431,6 @@ dialog section {
   font-weight: 700;
   margin-top: 16px;
 }
-#inside pre {
-  background: #e9e2ff;
-  padding: 10px;
-  border-radius: 8px;
-  font-size: 13px;
-  white-space: pre-wrap;
-}
 #inside button {
   justify-content: flex-start;
   width: 100%;
@@ -696,11 +689,6 @@ dialog section {
 }
 [hidden] {
   display: none !important;
-}
-#share {
-  font-size: clamp(14px, 1.5cqw, 32px);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
 }
 .receipt #copy {
   width: 100%;

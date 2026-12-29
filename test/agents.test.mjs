@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { existsSync, readFileSync, statSync, utimesSync } from "node:fs";
 import { zstdCompressSync } from "node:zlib";
 import { date, period, raw, temp, run, log, file, sqlite } from "./fixtures.mjs";
-import { brief, compose, autoDraft, display } from "../dist/content/compose.js";
+import { agentSummary, compose, autoDraft, display } from "../dist/content/compose.js";
 import { sources } from "../dist/types.js";
 const json = (h, p, o) => file(h, p, JSON.stringify(o));
 const agent = (f, name) => f.agents.find((a) => a.source === name);
@@ -113,6 +113,39 @@ test("Grok 同数值的不同回合保留，同回合重放只计一次，模型
     false,
   );
   noLeak(f);
+});
+
+test("Grok 会话中途换模型，每次完成按当时的模型记账", async (t) => {
+  const h = temp(t),
+    base = ".grok/sessions/p/s/";
+  log(
+    h,
+    base + "events.jsonl",
+    ["grok-4", "grok-4", "grok-5"].map((model_id, i) => ({
+      ts: new Date(stamp + i * 60000).toISOString(),
+      type: "turn_started",
+      turn_number: i,
+      model_id,
+    })),
+  );
+  log(
+    h,
+    base + "updates.jsonl",
+    [0, 1, 2].map((i) => ({
+      timestamp: stamp + i * 60000 + 9000,
+      params: {
+        update: { sessionUpdate: "turn_completed", prompt_id: "p" + i, usage: { inputTokens: 10, outputTokens: 5 } },
+      },
+    })),
+  );
+  const f = await run(h, { sources: ["grok"] });
+  assert.deepEqual(
+    f.annual.models.map((m) => [m.name, m.records]),
+    [
+      ["grok-4", 2],
+      ["grok-5", 1],
+    ],
+  );
 });
 
 test("agy 的两种副本只读一份，桌面版可读取 full，取消项排除，图片统计仍可用", async (t) => {
@@ -437,6 +470,25 @@ test("Copilot CLI 关机会话指标、VS Code 增量与其他扩展隔离；Dro
   noLeak(f);
 });
 
+test("VS Code 会话里夹着其他助手时，后面的 Copilot 请求不会被覆盖", async (t) => {
+  const h = temp(t);
+  const ask = (requestId, extensionId) => ({
+    requestId,
+    timestamp: stamp,
+    modelId: "copilot/gpt-5",
+    agent: { extensionId },
+    result: { usage: { promptTokens: 10, completionTokens: 5 } },
+  });
+  const own = "github.copilot-chat";
+  log(h, ".config/Code/User/workspaceStorage/p/chatSessions/abc.jsonl", [
+    { kind: 0, v: { requests: [ask("a", "third.party"), ask("b", own)] } },
+    { kind: 2, k: ["requests"], v: [ask("c", own)] },
+    { kind: 1, k: ["requests", 2, "result"], v: { usage: { promptTokens: 30, completionTokens: 5 } } },
+  ]);
+  const copilot = agent(await run(h, { sources: ["copilot"] }), "copilot");
+  assert.deepEqual([copilot.userMessages, copilot.tokens], [2, 50]);
+});
+
 test("Cline、Roo、Kilo 扩展既读 CLI 也读桌面工作区，忽略中间输出与结束镜像", async (t) => {
   const h = temp(t);
   for (const id of ["saoudrizwan.claude-dev", "rooveterinaryinc.roo-cline", "kilocode.kilo-code"]) {
@@ -557,7 +609,24 @@ test("按客户端选账，代理和原生镜像只保留一份，费用、日�
   assert.equal(rendered.receipt.tokens, 154);
   assert.ok(!JSON.stringify(rendered).includes("clientLedgers"));
   assert.ok(!JSON.stringify(rendered).includes("userHours"));
-  assert.ok(!brief(f).agents.some((a) => a.activity || a.daily || a.userHours));
+  assert.ok(!agentSummary(f).some((a) => a.activity || a.daily || a.userHours));
+});
+
+test("CC Switch 里有认不出的客户端时照常按客户端选账，它的用量也计入", async (t) => {
+  const h = temp(t);
+  log(h, ".codex/sessions/rollout-x.jsonl", raw());
+  sqlite(h, ".cc-switch/cc-switch.db", (db) =>
+    db.exec(
+      "CREATE TABLE usage_daily_rollups(date,app_type,request_count,model,input_tokens,output_tokens,total_cost_usd);" +
+        "INSERT INTO usage_daily_rollups VALUES('2026-09-11','claude',3,'claude-sonnet-4',22,12,'0.28'),('2026-09-12','MY_TOOL',1,'gpt-5',5,1,'0.01')",
+    ),
+  );
+  const f = await run(h);
+  assert.equal(f.annual.ledger, "combined");
+  assert.deepEqual(f.annual.clientLedgers, { claude: "cc-switch", codex: "native" });
+  assert.deepEqual([f.annual.tokens, f.annual.records], [34 + 6 + 110, 5]);
+  assert.ok(!JSON.stringify(f).includes("MY_TOOL"));
+  assert.doesNotThrow(() => compose(f, autoDraft(f)));
 });
 
 test("CLI 目录隔离、来源白名单、截止时刻、CSV 和旧无日志目录", async (t) => {
@@ -595,7 +664,8 @@ test("CLI 目录隔离、来源白名单、截止时刻、CSV 和旧无日志目
   assert.equal(f.agents.length, 1);
   noLeak(f);
   assert.ok(!JSON.stringify(f).includes("downloads"));
-  assert.equal(query("sources").trim().split("\n").length, sources.length);
+  const help = query("--help");
+  assert.ok(sources.every((id) => help.includes(id)));
   assert.equal(statSync(join(h, "test", "facts.json")).mode & 0o077, 0);
   assert.throws(() => query("collect", ...args, "--sources", "codex", "--cursor-csv", csv), /--sources/);
 });

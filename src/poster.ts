@@ -18,7 +18,6 @@ export function poster(
   index: number,
   images: Record<string, string>,
   colors: Record<string, string>,
-  wide = false,
   standalone = false,
   live = false,
 ) {
@@ -26,8 +25,8 @@ export function poster(
     cover = index === 0,
     bill = report.receipt && index === report.stories.length + 1;
   const { ink, gold, box, type, line, path, swish, star, seal, turn, close } = atelier();
-  const w = wide ? 1200 : 1080,
-    h = wide ? 630 : 1440;
+  const w = 1080,
+    h = 1440;
   const art = story?.art ?? (cover ? "letter" : bill ? "paper" : "honor");
   const page = cover ? front(report) : (story ?? { title: "年度称号", body: report.persona.tagline });
   const bg = story ? paperColor(story, colors) : colors[bill ? "receipt" : art];
@@ -48,22 +47,9 @@ export function poster(
     type(w - 48, 66, report.year + "  AI 年报", 42, 302, "end", ink, 0.051, true);
   const layers = [box(0, 0, w, h, 0, bg, 0), header];
   if (story?.figure) {
-    const svg = spread(story, report.year, images[art], wide, 0, live);
-    layers.push(wide ? embed(svg, 32, 83, 1136, 536) : embed(svg, 0, 104, 1080, 1280));
+    layers.push(embed(spread(story, report.year, images[art], false, 0, live), 0, 104, 1080, 1280));
   } else if (bill && report.receipt) {
-    const svg = ticket(report.receipt, report.year);
-    layers.push(
-      wide ? embed(svg, 44, 94, 495, 510) : embed(svg, 96, 107, 884, 910),
-      wide ? img(584, 104, 585) : img(287, 969, 505),
-    );
-  } else if (wide) {
-    layers.push(
-      type(47, 211, page.title, 81, 583),
-      img(649, 119, 535),
-      swish(54, 383, 500),
-      type(49, 356, cover ? report.year : story ? story.value + " " + story.unit : report.persona.name, 117, 573),
-    );
-    page.body.split("\n").forEach((l, i) => layers.push(type(53, 482 + i * 53, l, 38, 586)));
+    layers.push(embed(ticket(report.receipt, report.year), 96, 107, 884, 910), img(287, 969, 505));
   } else if (cover) {
     layers.push(
       type(51, 280, "这台电脑的", 156, 957, "start", ink, 0.078),
@@ -93,8 +79,7 @@ export function poster(
     );
     page.body.split("\n").forEach((s, i) => layers.push(type(48, 551 + i * 63, s, 46, 979)));
   }
-  if (!wide && !standalone)
-    layers.push(type(1029, 1400, String(index + 1).padStart(2, "0"), 30, 58, "end", ink, 0.052, true));
+  if (!standalone) layers.push(type(1029, 1400, String(index + 1).padStart(2, "0"), 30, 58, "end", ink, 0.052, true));
   return close(w, h, layers.join(""), bill ? "年度小票" : page.title).replace(
     "<svg ",
     `<svg width="${w}" height="${h}" `,

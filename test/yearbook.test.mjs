@@ -1,20 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Script } from "node:vm";
+import ts from "typescript";
 import { example } from "./yearbook-fixture.mjs";
 import { Period } from "../dist/collect/io.js";
 import { Activity } from "../dist/yearbook/activity.js";
 import { clock } from "../dist/yearbook/clock.js";
 import { quota, releaseHistory, references } from "../dist/yearbook/events.js";
 import { booklet, consistent } from "../dist/yearbook/summary.js";
-import { autoDraft, compose, display, verify, inspectPublished, extras } from "../dist/content/compose.js";
+import { autoDraft, compose, display, verify, checkPublic, extras } from "../dist/content/compose.js";
 import { recipe } from "../dist/content/recipes.js";
 import { calendarData, calendarPoster } from "../dist/calendar.js";
-import { renderHtml, publication, renderPng, renderCalendar } from "../dist/render.js";
+import { renderHtml, shareable, renderPng, renderCalendar } from "../dist/render.js";
 import { temp, run, log, sqlite, period, raw } from "./fixtures.mjs";
 
 const payload = (r, opts) =>
   JSON.parse(renderHtml(r, opts).match(/<script id="payload" type="application\/json">(.+?)<\/script>/)[1]);
+// 网页脚本由几段代码拼成，用类型检查器找出引用了却没有定义的变量。
+function unknownNames(code) {
+  const options = { allowJs: true, checkJs: true, noEmit: true, types: [], target: ts.ScriptTarget.ESNext };
+  const host = ts.createCompilerHost(options),
+    load = host.getSourceFile;
+  host.getSourceFile = (name, ...rest) =>
+    name === "page.js" ? ts.createSourceFile(name, code, ts.ScriptTarget.ESNext) : load(name, ...rest);
+  const program = ts.createProgram(["page.js"], options, host);
+  return program
+    .getSemanticDiagnostics(program.getSourceFile("page.js"))
+    .filter((d) => [2304, 2552].includes(d.code))
+    .map((d) => ts.flattenDiagnosticMessageText(d.messageText, " ").match(/'(.+?)'/)[1]);
+}
 const sum = (rows, k) => rows.reduce((n, r) => n + r[k], 0);
 const f = example(),
   y = f.yearbook;
@@ -49,25 +63,29 @@ test("完整信支持二十四则，钟点彩蛋保留前导零，单页可独�
   assert.ok(wrapped.stories.at(-2).body.includes("10:31"));
   assert.deepEqual(verify(f, wrapped), wrapped);
   assert.throws(() => compose(f, { ...draft, stories: [...draft.stories, draft.stories[0]] }));
-  assert.throws(() => inspectPublished({ ...report, stories: [{ ...report.stories.at(-1), value: 86400 }] }), /时分秒/);
+  assert.throws(() => checkPublic({ ...report, stories: [{ ...report.stories.at(-1), value: 86400 }] }), /时分秒/);
   assert.ok((await renderPng(report, "25")).length > 30000);
 });
-test("本机可查加映、月历和事件，公开、单页及隐藏金额小票不携带私有明细", () => {
+test("本机可查加映、月历和事件，分享网页及隐藏金额的版本不携带私有明细", () => {
   const opts = { local, localAnnual: f.annual };
   const data = payload(report, opts);
   assert.ok(data.yearbook.general.months.length && data.bonus.length);
   assert.ok(!("daily" in data.yearbook));
   assert.equal(data.chapters[wrapped.stories.findIndex((s) => s.id === "app.brand")], "tools");
   for (const b of [
-    payload(report, { ...opts, publicURL: "https://example.org" }),
-    payload(publication(report, "2"), opts),
-    payload(publication(report, "receipt", true), opts),
+    payload(report, { ...opts, shared: true }),
+    payload(shareable(wrapped, true), { ...opts, shared: true }),
   ]) {
     for (const k of ["breakdown", "yearbook", "chapters", "bonus"]) assert.equal(b[k], undefined);
   }
   assert.ok(extras(f, wrapped).every((t) => !("id" in t) && !("template" in t)));
-  for (const opt of [opts, { publicURL: "https://example.org" }])
-    new Script(renderHtml(report, opt).split("<script>")[1].split("</script>")[0]);
+  for (const opt of [opts, { shared: true }]) {
+    const code = renderHtml(report, opt).split("<script>")[1].split("</script>")[0];
+    new Script(code);
+    // 分享网页不带明细页的代码，这三处调用要有明细数据才会执行。
+    const absent = opt.shared ? ["bookTabs", "calendarPoster", "encore"] : [];
+    assert.deepEqual([...new Set(unknownNames(code))].sort(), absent);
+  }
 });
 test("明细、派生选题和钟点不可脱离账本或草稿", () => {
   for (const edit of [
@@ -170,6 +188,36 @@ test("生图工具与对话模型分离，未附用户项和中断的回合不�
   assert.deepEqual(m.backends, [{ name: "gpt-image-2", count: 1 }]);
   assert.equal(sum(f.yearbook.turns, "count"), 1);
   assert.equal(JSON.stringify(f).includes("NEVER_ECHO"), false);
+});
+test("MCP 占比按真实服务计算，不公开名字的服务也算在内，服务不多时不提占比", async (t) => {
+  const collect = async (servers) => {
+    const h = temp(t);
+    sqlite(h, ".codex/state_1.sqlite", (db) =>
+      db.exec("create table threads(id,source);insert into threads values('a','cli')"),
+    );
+    sqlite(h, ".codex/thread_history_1.sqlite", (db) => {
+      db.exec(
+        "create table thread_turns(thread_id,turn_id,status,completed_at);create table thread_items(thread_id,turn_id,rollout_ordinal,item_type,item_json,created_at_ms,item_id);",
+      );
+      db.prepare("insert into thread_turns values('a','t','completed',?)").run(period + 5);
+      const put = (n, type, data) =>
+        db
+          .prepare("insert into thread_items values('a','t',?,?,?,?,?)")
+          .run(n, type, JSON.stringify(data), period * 1000, "i" + n);
+      put(0, "userMessage", { content: [{ type: "text", text: "go" }] });
+      servers.forEach((server, i) => put(i + 1, "mcpToolCall", { server, tool: "run" }));
+    });
+    const f = await run(h);
+    assert.ok(!JSON.stringify(f).includes("my-private"));
+    return { f, mcp: f.highlights.find((x) => x.id === "tools.mcp") };
+  };
+  const names = (counts) => counts.flatMap((n, i) => Array(n).fill("my-private-" + i));
+  const many = await collect(names([5, 2, 1, 1, 1]));
+  assert.deepEqual(many.f.yearbook.media.top, []);
+  assert.deepEqual([many.mcp.values.servers, many.mcp.values.share], [5, 80]);
+  assert.match(recipe(many.mcp).body, /三个服务.*\{share\}%/);
+  const few = await collect(names([3, 1]));
+  assert.doesNotMatch(recipe(few.mcp).body, /share/);
 });
 test("agy 主记录只读完成项，分卷、重复步骤和取消不二次记账", async (t) => {
   const h = temp(t),

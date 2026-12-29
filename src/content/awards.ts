@@ -44,23 +44,13 @@ export function awards(f: Facts) {
   const children = values("agents.children"),
     roots = children.roots,
     org = frac(roots, cx.threads);
-  const parallel = values("agents.multi");
-  // 旧事实没有组队对话数，只用已有的多助手证据。
-  const teams =
-    cx.squadRoots == null
-      ? (parallel.n >= 3 && frac(parallel.n, parallel.total) >= 0.25) ||
-        (children.n >= 2 * roots && (children.grandchildren >= 2 || !parallel.total))
-      : cx.squadRoots >= 3 && cx.squadRoots >= roots / 4;
+  const teams = cx.squadRoots >= 3 && cx.squadRoots >= roots / 4;
   if (children.n >= 12 && roots >= 3 && teams) {
     add(
       "foreman",
       "agents.children",
       64 + points(roots, 16, 12) + points(org, 0.5, 12) + points(children.grandchildren, 12, 9),
-      roots +
-        " 段根对话共派出 " +
-        children.n +
-        " 个助手，" +
-        (cx.squadRoots != null ? cx.squadRoots + " 段有多人团队" : "二级派出 " + children.grandchildren + " 个"),
+      roots + " 段根对话共派出 " + children.n + " 个助手，" + cx.squadRoots + " 段有多人团队",
       children.grandchildren
         ? "派出 {n} 个 AI 助手。\n{grandchildren} 个是助手招的。"
         : "{roots} 段对话，叫来 {n} 个助手。\n聊天框里开了个工地。",

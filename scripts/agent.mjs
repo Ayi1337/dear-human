@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
+const bun = !!process.versions.bun;
 const [major, minor] = process.versions.node.split(".").map(Number);
-if (major < 22 || (major === 22 && minor < 16)) {
-  console.error("请用 Node.js 22.16 或更高版本运行 npm run agent。");
+if (!bun && (major < 22 || (major === 22 && minor < 16))) {
+  console.error("请用 Node.js 22.16 或更高版本运行 npm run --silent agent。");
   process.exit(1);
 }
 
@@ -18,6 +19,11 @@ if (!npm) {
   console.error("请在仓库根目录运行 npm run --silent agent。");
   process.exit(1);
 }
-if (!existsSync("node_modules")) run([npm, "ci", "--include=dev", "--ignore-scripts", "--no-fund", "--no-audit"]);
-run([npm, "run", "build"]);
-run(["dist/cli.js", "collect", "--editor", ...process.argv.slice(2)], 1);
+if (!existsSync("node_modules"))
+  run(
+    bun
+      ? ["install", "--no-save", "--ignore-scripts"]
+      : [npm, "ci", "--include=dev", "--ignore-scripts", "--no-fund", "--no-audit"],
+  );
+run(bun ? ["run", "build"] : [npm, "run", "build"]);
+run(["dist/cli.js", "collect", ...process.argv.slice(2)], 1);

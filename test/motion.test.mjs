@@ -5,7 +5,8 @@ import { runInNewContext } from "node:vm";
 import { raceFrames } from "../dist/yearbook/summary.js";
 import { autoDraft, compose, display, extras } from "../dist/content/compose.js";
 import { poster } from "../dist/poster.js";
-import { colors, publication, renderHtml } from "../dist/render.js";
+import { spread } from "../dist/spread.js";
+import { colors, renderHtml } from "../dist/render.js";
 import { example } from "./yearbook-fixture.mjs";
 
 test("累计榜保留换冠前后和月末快照，合并同日记录并过滤私有型号", () => {
@@ -51,18 +52,19 @@ test("榜单动画的终点匹配静态领奖台，公开页只携带最终名�
     frames.at(-1).leaders,
     report.stories[i].figure.rows.map((r) => ({ name: r.label, records: r.amount })),
   );
-  for (const r of [report, publication(report, String(i + 2))]) {
-    const pub = payload(r, { ...local, publicURL: "https://example.org/s/demo" });
-    assert.equal(pub.yearbook, undefined);
-    assert.doesNotMatch(JSON.stringify(pub), /"leaders":/);
-  }
+  const shared = payload(report, { ...local, shared: true });
+  assert.equal(shared.yearbook, undefined);
+  assert.doesNotMatch(JSON.stringify(shared), /"leaders":/);
 });
 
 test("静态导出不包含播放图层，移除动效分组后画面完全相同", () => {
   for (const s of report.stories.concat(extras(facts, wrapped))) {
     const pages = { ...report, stories: [s] };
-    for (const wide of [true, false]) {
-      const html = (live) => poster(pages, 1, { [s.art]: "data:image/png;base64," }, colors, wide, true, live);
+    const art = "data:image/png;base64,";
+    for (const html of [
+      (live) => poster(pages, 1, { [s.art]: art }, colors, true, live),
+      (live) => spread(s, report.year, art, true, 0, live),
+    ]) {
       const original = html(false),
         live = html(true),
         stack = [];
@@ -131,15 +133,14 @@ test("暂停和恢复不跳帧，跳到结果会恢复原图并取消下一帧",
   assert.equal(ended, 1);
 });
 
-test("单页 HTML 内置中文和数字字形，文字不再使用描边加粗", () => {
-  const sample = publication(report, "2");
-  const html = renderHtml(sample);
+test("HTML 内置中文和数字字形，文字不再使用描边加粗", () => {
+  const html = renderHtml(report);
   assert.match(html, /font-src data:/);
   for (const face of ["Round", "Sprint", "Note", "Text", "Strong"])
     assert.ok(html.includes('font-family:"DH ' + face + '"'));
   assert.match(html, /SIL Open Font License/);
   assert.doesNotMatch(html, /-webkit-text-stroke:/);
-  const story = poster(report, 1, { [report.stories[0].art]: "data:image/png;base64," }, colors, false, true);
+  const story = poster(report, 1, { [report.stories[0].art]: "data:image/png;base64," }, colors, true);
   const labels = [...story.matchAll(/<text [^>]+>/g)];
   assert.ok(labels.length > 10);
   for (const [t] of labels) {

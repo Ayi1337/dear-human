@@ -2,7 +2,7 @@ import { awards, criteria } from "./awards.js";
 import { portraitCatalog } from "../art.js";
 import { z } from "zod";
 import { draftSchema, storyLimit, type Facts, type Fact, type Draft, type Report } from "../types.js";
-import { storyChoices, compose, expand, fromFact, onPage, inspectPublished } from "./compose.js";
+import { storyChoices, compose, expand, fromFact, onPage, checkStory } from "./compose.js";
 
 type Card = Report["stories"][number];
 type Notice = { where: string; message: string };
@@ -12,7 +12,7 @@ function fields(f: Facts, h: Fact) {
   if (h.names) keys.push(...Object.keys(h.names));
   if (h.id === "clock.gap") keys.push("requestDays");
   if (h.id === "clock.hit") keys.push("nextMinute");
-  return Object.fromEntries(keys.map((key) => [key, expand("{" + key + "}", h, false, f.yearbook?.clock.machine)]));
+  return Object.fromEntries(keys.map((key) => [key, expand("{" + key + "}", h, f.yearbook?.clock.machine)]));
 }
 function headline(card: Card) {
   const value =
@@ -42,7 +42,7 @@ const meaning: Record<string, string> = {
 };
 export function editorBrief(f: Facts, all = false) {
   const choices = storyChoices(f);
-  const candidates = awards(f).slice(0, 3);
+  const candidates = awards(f).slice(0, all ? undefined : 3);
   const ids = new Set(candidates.map((c) => c.fact));
   const selected = [...choices.filter((h) => ids.has(h.id)), ...choices.filter((h) => !ids.has(h.id))].slice(
     0,
@@ -54,7 +54,14 @@ export function editorBrief(f: Facts, all = false) {
     until: f.until,
     storyCount: choices.length,
     portraits: portraitCatalog,
-    titleChoices: candidates.map(({ id, name, fact, reason }) => ({ id, name, fact, reason, criteria: criteria[id] })),
+    titleChoices: candidates.map(({ id, name, fact, score, reason }) => ({
+      id,
+      name,
+      fact,
+      score,
+      reason,
+      criteria: criteria[id],
+    })),
     ledger: f.annual?.ledger,
     agents: f.agents?.filter((a) => a.days).map((a) => ({ source: a.source, status: a.status })),
     choices: selected.map((h) => {
@@ -164,10 +171,6 @@ function reason(e: unknown) {
   return e instanceof Error ? e.message : "稿件格式错误";
 }
 
-export function review(f: Facts, raw: unknown) {
-  return prepareDraft(f, raw).check;
-}
-
 export function prepareDraft(f: Facts, raw: unknown) {
   const errors: Notice[] = [],
     warnings: Notice[] = [],
@@ -212,7 +215,7 @@ export function prepareDraft(f: Facts, raw: unknown) {
     const fail = (message: string) => errors.push({ where, message }),
       warn = (message: string) => warnings.push({ where, message });
     if (!h) {
-      fail("没有可引用的事实，检查 brief --editor --all。");
+      fail("没有可引用的事实，检查 brief --all。");
       continue;
     }
     const prior = groups.get(h.group) ?? (h.episode ? episodes.get(h.episode) : undefined);
@@ -224,7 +227,7 @@ export function prepareDraft(f: Facts, raw: unknown) {
     try {
       const card = onPage(fromFact(h, s, f));
       if (card.body.length > 76) throw new Error("正文展开后 " + card.body.length + " 字符，上限 76。");
-      inspectPublished({ version: 1, year: f.year, only: "story", story: card });
+      checkStory(f.year, card);
       pages.push({ page, id: h.id, headline: headline(card), title: card.title, body: card.body });
       wording(s.title + "\n" + s.body, h, warn);
     } catch (e) {
@@ -250,7 +253,7 @@ export function prepareDraft(f: Facts, raw: unknown) {
       if (d.persona.portrait && d.persona.portrait !== persona.portrait)
         warnings.push({
           where: "persona.portrait",
-          message: "已使用这个称号的专属插图 " + persona.portrait + "，可移除草稿中的旧编号。",
+          message: "已使用这个称号的专属插图 " + persona.portrait + "，可移除草稿中的编号。",
         });
       for (const [i, story] of report.stories.entries()) {
         if (story.figure?.kind !== "race") pages[i].art = story.art;

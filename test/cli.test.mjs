@@ -6,7 +6,7 @@ import test from "node:test";
 import { mockHome } from "../scripts/mock-home.mjs";
 import { writeFiles } from "../dist/files.js";
 import { renderCalendar } from "../dist/render.js";
-import { temp, raw, log, run } from "./fixtures.mjs";
+import { temp, log, run } from "./fixtures.mjs";
 
 function workspace(t) {
   const home = temp(t),
@@ -42,7 +42,7 @@ test("dear-human 的包名、命令、默认目录和 Skill 入口一致", (t) =
 
 test("空目录参数和误传草稿在采集之前报错", async (t) => {
   const { home, dir, cli } = workspace(t);
-  for (const option of ["home", "dir", "draft"]) {
+  for (const option of ["home", "dir"]) {
     const result = cli("run", "--sources", "codex", "--" + option + "=");
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, new RegExp("--" + option + " 不能为空"));
@@ -54,30 +54,15 @@ test("空目录参数和误传草稿在采集之前报错", async (t) => {
   await assert.rejects(run(" "), /--home/);
 });
 
-test("run 的草稿与新事实不匹配时保留整份旧年报", (t) => {
+test("run 没有找到素材时保留整份旧年报", (t) => {
   const { home, dir, cli, ok } = workspace(t);
   ok("demo", "--dir", dir);
   const paths = ["facts.json", "wrapped.json", "wrapped.html"].map((file) => join(dir, file));
   const before = paths.map((file) => readFileSync(file));
-  log(home, ".codex/sessions/rollout-fixture.jsonl", raw());
-  const result = cli(
-    "run",
-    "--year",
-    "2026",
-    "--until",
-    "2027-01-01T00:00:00Z",
-    "--home",
-    home,
-    "--dir",
-    dir,
-    "--no-cache",
-    "--draft",
-    resolve("examples/letter.json"),
-  );
-  assert.match(result.stderr, /没有可引用的事实/);
+  const result = cli("run", "--year", "2026", "--home", home, "--dir", dir, "--no-cache");
+  assert.match(result.stderr, /没有找到这一年可用的 AI 使用记录/);
   assert.notEqual(result.status, 0);
   paths.forEach((file, i) => assert.ok(before[i].equals(readFileSync(file)), file));
-  ok("validate", "--dir", dir);
 });
 
 test("整批输出有目标不可写时不覆盖先前的文件，不残留临时文件", (t) => {
@@ -139,11 +124,11 @@ test("Agent 入口把选题交给助手，默认隔离新旧报告，也能复�
   const { home, ok, cli } = workspace(t);
   const source = join(home, "synthetic home");
   mockHome(source, "quiet");
-  const options = ["collect", "--editor", "--home", source, "--year", "2026", "--until", "2027-01-01T00:00:00Z"];
+  const options = ["collect", "--home", source, "--year", "2026", "--until", "2027-01-01T00:00:00Z"];
   const { dir, draft, ...brief } = JSON.parse(ok(...options));
   assert.equal(join(dir, ".."), join(source, ".dear-human"));
   assert.equal(draft, join(dir, "draft.json"));
-  assert.deepEqual(brief, JSON.parse(ok("brief", "--editor", "--dir", dir)));
+  assert.deepEqual(brief, JSON.parse(ok("brief", "--dir", dir)));
   assert.deepEqual(
     brief.choices.map((c) => c.id),
     ["chat.inputs"],
@@ -158,7 +143,7 @@ test("Agent 入口把选题交给助手，默认隔离新旧报告，也能复�
 
 test("Agent 无选题时保留来源检查入口，不用示例替代", (t) => {
   const { home, cli, ok } = workspace(t);
-  const result = cli("collect", "--editor", "--home", home, "--sources", "claude");
+  const result = cli("collect", "--home", home, "--sources", "claude");
   assert.notEqual(result.status, 0);
   const { dir, choices } = JSON.parse(result.stdout);
   assert.deepEqual(choices, []);
@@ -173,7 +158,6 @@ test("Agent 成片使用手写稿，导出称号和指定故事，坏稿或无�
   const { dir, draft } = JSON.parse(
     ok(
       "collect",
-      "--editor",
       "--home",
       source,
       "--year",
@@ -185,7 +169,7 @@ test("Agent 成片使用手写稿，导出称号和指定故事，坏稿或无�
       "--phrases",
     ),
   );
-  const options = ["compose", "--editor", "--dir", dir];
+  const options = ["compose", "--dir", dir];
   assert.notEqual(cli(...options).status, 0);
   assert.equal(existsSync(join(dir, "wrapped.html")), false);
   writeFileSync(draft, readFileSync("examples/mock-letter.json"));
@@ -201,7 +185,6 @@ test("Agent 成片使用手写稿，导出称号和指定故事，坏稿或无�
     assert.equal(png.toString("ascii", 1, 4), "PNG");
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1080, 1440]);
   }
-  ok("validate", "--dir", dir);
   const paths = [draft, result.poster, result.html, result.badge, join(dir, "wrapped.json")];
   const before = paths.map((p) => readFileSync(p));
   const failed = spawnSync(process.execPath, [resolve("dist/cli.js"), ...options, "--draft", "-"], {

@@ -23,7 +23,7 @@ wrapped.html
 *.private.*
 *.local.*
 .DS_Store
-receipts/
+share.html
 badge.png
 receipt.png
 receipt-hidden.png

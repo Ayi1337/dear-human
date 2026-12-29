@@ -4,13 +4,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { date, period, raw, temp, run, sqlite, log, get } from "./fixtures.mjs";
-import { autoDraft, compose, display, verify, inspectPublished } from "../dist/content/compose.js";
-import { renderHtml, renderPng, publication, pageNumber } from "../dist/render.js";
+import { autoDraft, compose, display, verify, checkPublic } from "../dist/content/compose.js";
+import { renderHtml, renderPng, shareable, pageNumber } from "../dist/render.js";
 import { Ledger, modelKey } from "../dist/collect/ledger.js";
 import { annualFacts } from "../dist/collect/annual.js";
 
 const sample = JSON.parse(readFileSync("examples/sample.json"));
-const report = display(compose(sample, autoDraft(sample)));
+const wrapped = compose(sample, autoDraft(sample));
+const report = display(wrapped);
 const payload = (value, opt) =>
   JSON.parse(renderHtml(value, opt).split('id="payload" type="application/json">')[1].split("</script>")[0]);
 const tables = (h, rows) =>
@@ -111,6 +112,23 @@ test("账本按覆盖天数选一份，缺价和私有模型不编造，用户�
   assert.equal(native.annual.read, 40);
   await assert.rejects(() => run(h, { ledger: "cc-switch" }), /没有可核对/);
 });
+test("公开型号显示原名，带私人后缀的别名照旧隐藏", () => {
+  for (const name of [
+    "MiniMax-M2",
+    "gpt-oss-120b",
+    "gpt-5.3-codex-spark",
+    "glm-4.5-air",
+    "mistral-large-2",
+    "qwen3-vl-30b-a3b-instruct",
+    "kimi-k2-thinking",
+    "deepseek-r1",
+    "gemini-3-pro-preview",
+    "claude-opus-5-6",
+  ])
+    assert.equal(modelKey(name), name.toLowerCase());
+  for (const name of ["gpt-5-acme-internal", "claude-zhangsan", "my-model"])
+    assert.doesNotMatch(modelKey(name), /acme|zhang|my-/);
+});
 test("继承的首份累计只做基准，原生记录按响应去重，未拆分输入不算新输入", async (t) => {
   const h = temp(t);
   const start = raw().filter((r) => r.type !== "token_usage_record");
@@ -165,31 +183,37 @@ test("峰值日只能与之前完整窗口的上月比较，模型的名称只�
   d.stories[0].body = "{model}";
   assert.throws(() => compose(sample, d), /没有字段/);
 });
-test("公开小票无月份与次席模型，隐去金额后连覆盖率都不留，原始对象不变", async () => {
+test("分享网页无月份与次席模型，隐去金额后费用故事和覆盖率都不留，原始对象不变", async () => {
   const local = payload(report, { localAnnual: sample.annual });
   assert.deepEqual(local.breakdown.months, sample.annual.months);
-  assert.equal(
-    payload(report, { localAnnual: sample.annual, publicURL: "https://example.org" }).breakdown,
-    undefined,
-  );
-  const receipt = publication(report, "receipt", true);
-  assert.equal(receipt.only, "receipt");
-  assert.ok(!("stories" in receipt));
-  assert.ok(!("persona" in receipt));
-  assert.ok(receipt.receipt.hiddenCost);
-  assert.doesNotMatch(JSON.stringify(receipt), /estimatedCents|paid|quotedPct|months|clients|alternatives/);
-  assert.equal(payload(receipt, { localAnnual: sample.annual }).breakdown, undefined);
+  assert.equal(payload(report, { localAnnual: sample.annual, shared: true }).breakdown, undefined);
+  assert.ok(report.stories.some((s) => s.unit === "美元估价"));
+  const shared = shareable(wrapped, true);
+  assert.ok(shared.receipt.hiddenCost);
+  assert.equal(shared.stories.length, report.stories.length - 1);
+  assert.doesNotMatch(JSON.stringify(shared), /estimatedCents|paid|quotedPct|美元/);
+  assert.doesNotMatch(JSON.stringify(shared.receipt), /months|clients|alternatives/);
+  assert.equal(payload(shared, { localAnnual: sample.annual, shared: true }).breakdown, undefined);
+  const story = sample.highlights.find((h) => h.id === "annual.estimate");
+  const badge = compose(sample, {
+    ...autoDraft(sample),
+    persona: { name: "账房先生", tagline: "全年估价 {n} 美元。" },
+    personaFact: story.id,
+  });
+  assert.match(shareable(badge).persona.tagline, /\d/);
+  assert.doesNotMatch(JSON.stringify(shareable(badge, true)), /美元/);
+  const costOnly = { ...wrapped, stories: wrapped.stories.filter((s) => s.id === story.id) };
+  assert.throws(() => shareable(costOnly, true), /只有费用故事/);
   assert.equal(report.receipt.estimatedCents, sample.annual.estimatedCents);
-  assert.equal(publication(report, String(report.stories.length + 2)).only, "receipt");
   assert.equal(pageNumber("badge", report), report.stories.length + 2);
-  assert.throws(() => publication(report, undefined, true), /仅支持/);
-  assert.throws(() => inspectPublished({ ...receipt, receipt: { ...receipt.receipt, estimatedCents: 25 } }));
-  const hidden = await renderPng(report, "receipt", false, true);
+  await assert.rejects(renderPng(report, "badge", true), /仅支持/);
+  assert.throws(() => checkPublic({ ...shared, receipt: { ...shared.receipt, estimatedCents: 25 } }));
+  const hidden = await renderPng(report, "receipt", true);
   const visible = await renderPng(report, "receipt");
   assert.equal(visible.readUInt32BE(16), 1080);
   assert.notDeepEqual(hidden, visible);
 });
-test("年度总计、文案和小票都接受本地复核，旧报告仍可阅读", () => {
+test("年度总计、文案和小票都接受本地复核，没有账本时不出小票", async () => {
   const w = compose(sample, autoDraft(sample));
   w.receipt.tokens++;
   assert.throws(() => verify(sample, w));
@@ -201,7 +225,7 @@ test("年度总计、文案和小票都接受本地复核，旧报告仍可阅�
   const old = display(compose(changed, autoDraft(changed)));
   assert.equal(old.receipt, undefined);
   assert.equal(pageNumber("badge", old), old.stories.length + 1);
-  assert.throws(() => publication(old, "receipt"), /没有用量小票/);
+  await assert.rejects(renderPng(old, "receipt"), /没有用量小票/);
 });
 test("月度、客户端、模型和日期不能与年度事实脱节", () => {
   for (const mutate of [
@@ -215,7 +239,7 @@ test("月度、客户端、模型和日期不能与年度事实脱节", () => {
     assert.throws(() => compose(bad, autoDraft(bad)), /年度账本/);
   }
 });
-test("实付手填、零元和未定价三者独立，对外发布可显式去除金额", (t) => {
+test("实付手填、零元和未定价三者独立，分享网页可显式去除金额", (t) => {
   const home = temp(t),
     dir = join(home, "out");
   log(home, ".codex/sessions/rollout-first.jsonl", raw());
@@ -226,10 +250,13 @@ test("实付手填、零元和未定价三者独立，对外发布可显式去�
     });
   cli("run", "--paid", "CNY:82.50", "--ledger", "native");
   assert.deepEqual(JSON.parse(cli("inspect")).annual.paid, { currency: "CNY", cents: 8250 });
-  const summary = (...args) => JSON.parse(cli("publish", "--page", "receipt", ...args)).report.receipt;
+  const summary = (...args) => {
+    const html = readFileSync(cli("export", "--page", "web", ...args).trim(), "utf8");
+    return JSON.parse(html.split('id="payload" type="application/json">')[1].split("</script>")[0]).report.receipt;
+  };
   assert.equal(summary().paid.cents, 8250);
   assert.equal(summary("--hide-cost").paid, undefined);
-  assert.throws(() => cli("publish", "--hide-cost"));
+  assert.throws(() => cli("export", "--hide-cost"));
   cli("export", "--page", "receipt", "--hide-cost");
   assert.equal(readFileSync(join(dir, "receipt-hidden.png")).readUInt32BE(20), 1440);
   cli("run", "--paid", "USD:0");

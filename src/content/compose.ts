@@ -6,8 +6,6 @@ import {
   type Fact,
   type Report,
   type Wrapped,
-  type Published,
-  publishedSchema,
   draftSchema,
   factsSchema,
   publicSchema,
@@ -24,8 +22,9 @@ import { annualFacts, balanced, makeReceipt } from "../collect/annual.js";
 
 const privatePattern =
   /(?:[a-z]+:\/\/|www\.|(?:^|\s)~?\/|[\\/](?:users|home|private|tmp|var|etc|root)[\\/]|[a-z]:\\|[\w.+-]+@[\w-]+\.|\b(?:sk-|ghp_|github_pat_|AKIA|Bearer )\S{6,}|-----BEGIN |[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}|[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069<>])/iu;
-function checkContent<T extends Published>(report: T): T {
-  const r = "receipt" in report && report.receipt;
+export function checkPublic(input: unknown): Report {
+  const report = publicSchema.parse(input);
+  const { receipt: r, stories } = report;
   if (
     r &&
     ((r.hiddenCost && (r.paid || r.estimatedCents != null || r.quotedPct != null)) ||
@@ -33,7 +32,6 @@ function checkContent<T extends Published>(report: T): T {
       (r.quotedPct != null && r.estimatedCents == null))
   )
     throw new Error("小票金额字段冲突。");
-  const stories = "only" in report ? (report.only === "story" ? [report.story] : []) : report.stories;
   if (stories.some((t) => t.format === "clock" && (!Number.isInteger(t.value) || t.value >= 86400)))
     throw new Error("无效的时分秒。");
   for (const { figure, value } of stories) {
@@ -60,27 +58,18 @@ function checkContent<T extends Published>(report: T): T {
   check(report);
   return report;
 }
-export function inspectPublished(input: unknown) {
-  return checkContent(publishedSchema.parse(input));
-}
-export function checkPublic(input: unknown): Report {
-  return checkContent(publicSchema.parse(input));
+export function checkStory(year: number, story: Report["stories"][number]) {
+  checkPublic({ version: 1, year, persona: { name: "单页", tagline: "单页" }, stories: [story] });
 }
 function checkText(s: string) {
   if (/[{}\p{N}]/u.test(s)) throw new Error("文案中不能直接写数字或未知占位符。请在正文引用同一条事实的 {字段}。");
 }
-export function expand(
-  template: string,
-  fact: Fact,
-  legacy = false,
-  machine?: NonNullable<Facts["yearbook"]>["clock"]["machine"],
-) {
+export function expand(template: string, fact: Fact, machine?: NonNullable<Facts["yearbook"]>["clock"]["machine"]) {
   const { values, model, names } = fact;
-  const format = (name: string) => (legacy && fact.source !== "yearbook" ? name : brand(name));
   checkText(template.replace(/\{[a-z][a-zA-Z0-9]*\}/g, ""));
   return template.replace(/\{([a-z][a-zA-Z0-9]*)\}/g, (_, k) => {
-    if (k === "model" && model) return format(model);
-    if (names && Object.hasOwn(names, k)) return format(names[k as keyof typeof names]!);
+    if (k === "model" && model) return brand(model);
+    if (names && Object.hasOwn(names, k)) return brand(names[k as keyof typeof names]!);
     if (fact.source === "yearbook" && fact.id === "clock.gap" && k === "requestDays") {
       if (machine && machine.first === machine.last)
         return Number(machine.first.slice(5, 7)) + " 月 " + Number(machine.first.slice(8)) + " 日";
@@ -202,21 +191,18 @@ export function onPage({
 }: Wrapped["stories"][number]): Report["stories"][number] {
   const scene = arrangements[id];
   if (!figure) return rest;
-  const { note, source, ...visual } = figure;
-  return { ...rest, unit: captions[id] ?? rest.unit, ...(scene ? { scene } : {}), figure: visual };
+  return { ...rest, unit: captions[id] ?? rest.unit, ...(scene ? { scene } : {}), figure };
 }
-export function fromFact(h: Fact, s: Draft["stories"][number], facts?: Facts, edition = true) {
+export function fromFact(h: Fact, s: Draft["stories"][number], facts: Facts) {
   checkText(s.title);
-  const body = expand(s.body, h, !facts, facts?.yearbook?.clock.machine);
-  const figure = facts && illustrate(h, facts);
-  if (edition && figure?.kind === "race" && facts?.yearbook) {
+  const body = expand(s.body, h, facts.yearbook?.clock.machine);
+  const figure = illustrate(h, facts);
+  if (figure?.kind === "race" && facts.yearbook) {
     const { months, legend } = calendarData(booklet(facts.yearbook));
     figure.legend = legend;
     figure.bands = months.map((row) => row.mix);
   }
-  if (edition && figure) {
-    delete figure.note;
-    delete figure.source;
+  if (figure) {
     if (h.id === "image.census" && figure.kind === "stats") {
       figure.title = "年度画师";
       figure.rows = [
@@ -309,13 +295,13 @@ export function extras(facts: Facts, wrapped: Wrapped) {
     if (!copy) continue;
     const story = fromFact(h, copy, facts);
     if (story.body.length > 76) continue;
-    inspectPublished({ version: 1, year: wrapped.year, only: "story", story: onPage(story) });
+    checkStory(wrapped.year, onPage(story));
     cards.push(story);
   }
   return illustrateStories(cards).map(onPage);
 }
 
-export function compose(facts: Facts, raw: unknown, legacy = false, edition = true): Wrapped {
+export function compose(facts: Facts, raw: unknown): Wrapped {
   facts = factsSchema.parse(facts);
   const draft = draftSchema.parse(raw);
   checkText(draft.persona.name);
@@ -342,7 +328,7 @@ export function compose(facts: Facts, raw: unknown, legacy = false, edition = tr
       throw new Error("重复选中了同一组或同一回合的素材 " + s.id);
     groups.add(h.group);
     if (h.episode) episodes.add(h.episode);
-    return fromFact(h, s, legacy ? undefined : facts, edition);
+    return fromFact(h, s, facts);
   });
   const badge = draft.personaFact ? byId.get(draft.personaFact) : undefined;
   if (draft.personaFact && (!badge || !stories.some((s) => s.id === badge.id)))
@@ -356,7 +342,6 @@ export function compose(facts: Facts, raw: unknown, legacy = false, edition = tr
     year: facts.year,
     persona,
     ...(badge ? { credit: { id: badge.id, template: draft.persona.tagline } } : {}),
-    ...(!legacy ? { layout: edition ? "edition" : "poster" } : {}),
     stories: illustrateStories(stories, new Set(draft.stories.filter((s) => s.art).map((s) => s.id))),
     ...(annual ? { receipt: makeReceipt(annual) } : {}),
   });
@@ -364,29 +349,22 @@ export function compose(facts: Facts, raw: unknown, legacy = false, edition = tr
   return wrapped;
 }
 export function display(wrapped: Wrapped): Report {
-  const portrait = portraitFor(wrapped.persona, wrapped.credit?.id ?? wrapped.stories[0].id);
   return checkPublic({
     version: 1,
     year: wrapped.year,
-    persona: { ...wrapped.persona, portrait },
+    persona: wrapped.persona,
     ...(wrapped.receipt ? { receipt: wrapped.receipt } : {}),
     stories: wrapped.stories.map(onPage),
   });
 }
 export function verify(facts: Facts, raw: unknown): Wrapped {
   const wrapped = wrappedSchema.parse(raw);
-  const rebuilt = compose(
-    facts,
-    {
-      version: 1,
-      persona: wrapped.credit ? { ...wrapped.persona, tagline: wrapped.credit.template } : wrapped.persona,
-      ...(wrapped.credit ? { personaFact: wrapped.credit.id } : {}),
-      stories: wrapped.stories.map(({ id, title, template, art }) => ({ id, title, body: template, art })),
-    },
-    !wrapped.layout,
-    wrapped.layout === "edition",
-  );
-  if (!wrapped.persona.portrait) delete rebuilt.persona.portrait;
+  const rebuilt = compose(facts, {
+    version: 1,
+    persona: wrapped.credit ? { ...wrapped.persona, tagline: wrapped.credit.template } : wrapped.persona,
+    ...(wrapped.credit ? { personaFact: wrapped.credit.id } : {}),
+    stories: wrapped.stories.map(({ id, title, template, art }) => ({ id, title, body: template, art })),
+  });
   if (!isDeepStrictEqual(rebuilt, wrapped)) throw new Error("报告内容和 facts.json 不一致，请重新生成并预览。");
   return rebuilt;
 }
@@ -395,13 +373,13 @@ export function autoDraft(facts: Facts, limit = facts.yearbook && facts.annual ?
   const winner = awards(facts)[0];
   const selected = suggested(facts.highlights, limit, winner?.fact);
   if (!selected.length)
-    throw new Error("本期没有适用的自动选题。请用 collect 和 inspect 核对采集范围，或用已有事实手写 draft.json。");
+    throw new Error(
+      "没有找到这一年可用的 AI 使用记录。请核对 --year 和 --sources，或运行 collect 后用 inspect 查看读到了哪些日志。",
+    );
   const stories = illustrateStories(
     selected.flatMap((h) => {
       const s = recipe(h)!;
-      return expand(s.body, h, false, facts.yearbook?.clock.machine).length <= 76
-        ? [{ ...s, art: storyArt(h.id) }]
-        : [];
+      return expand(s.body, h, facts.yearbook?.clock.machine).length <= 76 ? [{ ...s, art: storyArt(h.id) }] : [];
     }),
   );
   if (!stories.length) throw new Error("本期的候选需要缩短文案。");
@@ -446,13 +424,4 @@ export function storyChoices(facts: Facts) {
   const selected = suggested(facts.highlights, facts.yearbook ? 27 : 10);
   const order = new Set(selected.map((h) => h.id));
   return [...selected, ...facts.highlights.filter((h) => !order.has(h.id))];
-}
-export function brief(facts: Facts) {
-  return {
-    year: facts.year,
-    coverage: facts.coverage,
-    agents: agentSummary(facts),
-    storyCount: facts.highlights.length,
-    choices: storyChoices(facts),
-  };
 }

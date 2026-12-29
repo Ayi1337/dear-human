@@ -4,8 +4,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { mockHome } from "../scripts/mock-home.mjs";
-import { run, temp } from "./fixtures.mjs";
-import { editorBrief, review } from "../dist/content/editor.js";
+import { review, run, temp } from "./fixtures.mjs";
+import { editorBrief } from "../dist/content/editor.js";
 import { autoDraft, compose, display, verify } from "../dist/content/compose.js";
 import { installSkill } from "../dist/files.js";
 
@@ -97,7 +97,7 @@ test("一次定位不同页面错字段、直接数字、同组冲突、签名�
   assert.equal(review(f, { version: 1 }).ok, false);
 });
 
-test("安装后在空目录独立完成流程。缺少用量时只讲活动。review 不写成品，错误年份或坏稿不覆盖已交付的文件", (t) => {
+test("安装后在空目录独立完成流程。缺少用量时只讲活动。坏稿不写成品，错误年份或坏稿不覆盖已交付的文件", (t) => {
   const root = temp(t),
     home = join(root, "demo home"),
     dir = join(root, "out");
@@ -110,29 +110,30 @@ test("安装后在空目录独立完成流程。缺少用量时只讲活动。re
   const cli = (command, ...args) =>
     execFileSync(process.execPath, [bin, command, "--dir", dir, "--year", "2026", ...args], options);
   cli("collect", "--home", home, "--tz", "Asia/Shanghai", "--until", "2027-01-01T00:00:00+08:00", "--no-cache");
-  const choices = JSON.parse(cli("brief", "--editor")).choices;
+  const choices = JSON.parse(cli("brief")).choices;
   assert.deepEqual(
     choices.map((c) => c.id),
     ["chat.inputs"],
   );
   const draft = letter(story("chat.inputs", "机主在 {sessions} 段对话里发了 {n} 条消息。"));
+  const bad = () =>
+    spawnSync(process.execPath, [bin, "compose", "--dir", dir, "--draft", "-"], {
+      ...options,
+      input: JSON.stringify(letter(story("chat.inputs", "{bogus}"))),
+    });
+  const err = bad();
+  assert.equal(err.status, 1);
+  assert.match(JSON.parse(err.stdout).errors[0].message, /bogus/);
+  assert.deepEqual(readdirSync(dir), ["facts.json"]);
   const path = join(root, "draft.json");
   writeFileSync(path, JSON.stringify(draft));
-  assert.equal(JSON.parse(cli("review", "--draft", path)).ok, true);
-  assert.deepEqual(readdirSync(dir), ["facts.json"]);
-  cli("compose", "--draft", path);
-  cli("validate");
+  assert.equal(JSON.parse(cli("compose", "--draft", path)).ok, true);
   const wrapped = JSON.parse(readFileSync(join(dir, "wrapped.json")));
   assert.equal(wrapped.receipt, undefined);
   const html = readFileSync(join(dir, "wrapped.html"));
   assert.doesNotMatch(html.toString(), /SYNTHETIC_PRIVATE/);
   assert.ok(readFileSync(cli("export", "--page", "2").trim()).length > 20000);
-  const err = spawnSync(process.execPath, [bin, "review", "--dir", dir, "--draft", "-"], {
-    ...options,
-    input: JSON.stringify(letter(story("chat.inputs", "{bogus}"))),
-  });
-  assert.equal(err.status, 1);
-  assert.match(JSON.parse(err.stdout).errors[0].message, /bogus/);
+  assert.equal(bad().status, 1);
   assert.throws(
     () => execFileSync(process.execPath, [bin, "compose", "--dir", dir, "--year", "2025", "--draft", path], options),
     /2026/,

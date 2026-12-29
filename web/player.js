@@ -5,10 +5,8 @@ const {
   colors,
   images,
   portraitDescription,
-  publicURL,
-  only,
+  shared,
   demo,
-  download,
   breakdown,
   yearbook,
   chapters,
@@ -25,7 +23,6 @@ const mobile = matchMedia("(max-aspect-ratio:11/10)");
 const motion = matchMedia("(prefers-reduced-motion:reduce)");
 const last = pages.length - 1;
 if (report.receipt) $("ticket").innerHTML = ticket(report.receipt, report.year);
-const single = only ? 1 : null;
 let focusedDay;
 let at = -1,
   notice,
@@ -97,7 +94,7 @@ function calendarFocus() {
     const date = new Date(start + Number(cell.dataset.day) * 86400000);
     focusedDay = date.toISOString().slice(0, 10);
     const day = dates.get(focusedDay);
-    const unit = (report.receipt?.ledger === "native" || report.receipt?.ledger === "combined") ? " 条记录" : " 次请求";
+    const unit = report.receipt?.ledger === "native" || report.receipt?.ledger === "combined" ? " 条记录" : " 次请求";
     note.hidden = false;
     stopCountdown();
     note.textContent = day
@@ -197,7 +194,6 @@ function transport() {
   btn.setAttribute("aria-label", text + "本页动效");
   btn.title = text + "本页动效";
   $("settle").disabled = !live.main;
-  $("flow").hidden = !!only;
   $("flow").setAttribute("aria-pressed", String(playing));
   $("flow").title = playing ? "停止自动翻页" : "自动播放整份年报";
   $("flow").textContent = playing ? "停止" : "连播";
@@ -274,7 +270,7 @@ function metric(page) {
     : page.value.toLocaleString("en-US", { maximumFractionDigits: 3 });
 }
 function show(i) {
-  if (i < 0 || i > last || (single != null && i !== single)) return;
+  if (i < 0 || i > last) return;
   const page = pages[i],
     before = at;
   const leaving =
@@ -371,7 +367,7 @@ function paragraph(s) {
 function receiptDetails(active = "totals", selectedMonth) {
   const r = report.receipt;
   const fmt = (n) => n.toLocaleString("en-US");
-  const unit = (r.ledger === "native" || r.ledger === "combined") ? "条记录" : "次请求";
+  const unit = r.ledger === "native" || r.ledger === "combined" ? "条记录" : "次请求";
   modal("这一年的数字");
   if (yearbook) dialog.classList.add("almanac");
   const el = (box, tag, s = "", cls = "") => {
@@ -510,9 +506,9 @@ function receiptDetails(active = "totals", selectedMonth) {
 function guide() {
   modal("Dear Human · 制作同款");
   const phrase =
-    "请用我发来的 Dear Human 仓库（按 AGENTS.md 操作）或已安装的 $dear-human 生成今年的 AI 年报。用本机记录写第三人称趣味故事，打开离线年报，给我称号卡和最好笑的一页。不要公开发布。";
-  paragraph("把仓库链接和下面这段话一起发给本机 AI 助手。已安装 Skill 可以只发这段话。");
-  paragraph(phrase);
+    "https://github.com/Ayi1337/dear-human\n用这个仓库给我做一份今年的 AI 年报，可以在本机统计「看一下」「谢谢」这类短语。";
+  paragraph("把下面这段话发给能在你电脑上运行命令的 AI 助手，比如 Codex 或 Claude Code。");
+  phrase.split("\n").forEach(paragraph);
   control(
     "复制生成指令",
     async () => {
@@ -526,17 +522,6 @@ function guide() {
     },
     "option",
   );
-  if (download && publicURL) {
-    const link = document.createElement("a");
-    link.href = "/dear-human.tgz";
-    link.download = "dear-human.tgz";
-    link.textContent = "下载本站提供的安装包";
-    $("inside").append(link);
-    paragraph("使用 Node.js 22.16 或更高版本。确认信任来源后，在放有安装包的空目录里运行以下命令，安装到 Codex。");
-    const commands = document.createElement("pre");
-    commands.textContent = "npm install ./dear-human.tgz\nnpx dear-human skill install";
-    $("inside").append(commands);
-  }
   paragraph("支持 Codex、Claude Code、Cursor 等工具，也可读取 CC Switch 和 Magpie 账本。");
   control("返回目录", menu, "option secondary");
 }
@@ -552,27 +537,25 @@ function menu() {
   );
   if (yearbook && report.receipt) control("年度明细 · 月历、工具、作息", () => receiptDetails("mix"), "option");
   if (bonus.length) control("加映 · 另有 " + bonus.length + " 则故事", () => encore(0), "option secondary");
-  if (!only)
-    pages.forEach((page, i) => {
-      const item = control(i ? page.title : "这台电脑的 AI 年报", () => {
-        dialog.close();
-        show(i);
-      });
-      const n = document.createElement("span");
-      n.textContent = String(i + 1).padStart(2, "0");
-      item.prepend(n);
-      if (i === at) item.setAttribute("aria-current", "step");
+  pages.forEach((page, i) => {
+    const item = control(i ? page.title : "这台电脑的 AI 年报", () => {
+      dialog.close();
+      show(i);
     });
-  if (!only)
-    control(
-      playing ? "暂停自动翻页" : "自动翻页",
-      () => {
-        dialog.close();
-        flow();
-      },
-      "option secondary",
-    );
-  if (publicURL) control("复制分享链接", () => copyLink(), "option");
+    const n = document.createElement("span");
+    n.textContent = String(i + 1).padStart(2, "0");
+    item.prepend(n);
+    if (i === at) item.setAttribute("aria-current", "step");
+  });
+  control(
+    playing ? "暂停自动翻页" : "自动翻页",
+    () => {
+      dialog.close();
+      flow();
+    },
+    "option secondary",
+  );
+  if (shared && location.protocol.startsWith("http")) control("复制分享链接", copyLink, "option");
   control(
     "保存这一页",
     () => {
@@ -585,11 +568,11 @@ function menu() {
 }
 async function copyLink() {
   try {
-    await navigator.clipboard.writeText(publicURL);
+    await navigator.clipboard.writeText(location.href);
     dialog.close();
     toast("链接已复制");
   } catch {
-    paragraph(publicURL);
+    paragraph(location.href);
   }
 }
 async function save(hide = false, bonusIndex, calendar, share = false) {
@@ -606,7 +589,7 @@ async function save(hide = false, bonusIndex, calendar, share = false) {
         : report;
     const svg = calendar
       ? calendarPoster(calendar, report.year, images.calendar)
-      : poster(output, extra ? 1 : index, images, colors, false, !!only || !!extra);
+      : poster(output, extra ? 1 : index, images, colors, !!extra);
     const img = new Image();
     const print = svg.replace(/<svg[^>]*>/, (tag) => tag + "<style>" + $("fonts").textContent + "</style>");
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(print);
@@ -652,7 +635,7 @@ async function save(hide = false, bonusIndex, calendar, share = false) {
   }
 }
 $("year").textContent = report.year + (demo ? " 体验样例" : " AI 年报");
-if (publicURL && !demo) {
+if (shared && !demo) {
   const start = document.createElement("button");
   start.textContent = report.year + " · 制作同款";
   start.onclick = guide;
@@ -744,18 +727,7 @@ $("page").addEventListener("touchcancel", () => {
   touch = null;
   schedule();
 });
-if (only) {
-  $("track").hidden = true;
-  document.querySelector(".arrows").hidden = true;
-  $("brand").onclick = menu;
-  $("brand").setAttribute("aria-label", "打开菜单");
-  const link = document.createElement("button");
-  link.id = "share";
-  link.textContent = "复制分享链接";
-  link.onclick = copyLink;
-  document.querySelector("footer").append(link);
-}
-show(single ?? 0);
+show(0);
 document.fonts?.ready.then(() => {
   if (!pages[at].figure) fit();
 });

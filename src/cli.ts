@@ -3,61 +3,50 @@ import { homedir } from "node:os";
 import { resolve, join } from "node:path";
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
-import { existsSync, readFileSync, mkdtempSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, mkdtempSync } from "node:fs";
 import { z } from "zod";
-import { portraitCatalog } from "./art.js";
-import { sourceLabels } from "./collect/agents/catalog.js";
-import { awards, criteria } from "./content/awards.js";
-import { editorBrief, prepareDraft, review } from "./content/editor.js";
+import { editorBrief, prepareDraft } from "./content/editor.js";
 import { collect } from "./collect/index.js";
-import { agentSummary, autoDraft, brief, compose, display, verify, extras } from "./content/compose.js";
-import { storyLimit, factsSchema, sources, ledgers, type Facts, type Paid } from "./types.js";
-import { publication, renderHtml, renderPng, renderPages, renderCalendar, renderBonus } from "./render.js";
-import { sharingServer } from "./server.js";
-import { publish, removePublished } from "./sharing.js";
-import { appName, pkg, setting, skillDir, version } from "./config.js";
+import { agentSummary, autoDraft, compose, display, verify, extras } from "./content/compose.js";
+import { factsSchema, sources, ledgers, type Facts, type Paid } from "./types.js";
+import { renderHtml, renderPng, renderPages, renderCalendar, renderBonus, shareable } from "./render.js";
+import { appName, pkg, skillDir, version } from "./config.js";
 import { jsonText, readJson, write, writeFiles, privateDir, installSkill } from "./files.js";
 
 const help = `Dear Human — AI Wrapped
 这台电脑的 AI 年报
 
-  ${appName} [run]       采集并使用本地文案生成离线报告
-  ${appName} demo        生成示例报告，不扫描任何个人日志
-  ${appName} sources     列出支持的 Agent 和账本，不读个人日志
-  ${appName} portraits   查看年度称号、插图编号和画面内容
-  ${appName} awards      按已有 facts.json 查看候选称号、分数和依据
-  ${appName} collect     采集本机数据，生成 facts.json
-  ${appName} inspect     检查已采集的来源与覆盖范围
-  ${appName} brief       列出候选事实，--editor 显示海报数字和可引用字段，--all 展开全部
-  ${appName} review      用 --draft 检查稿件、预览展开的文案，不改写报告
-  ${appName} draft       生成可修改的 draft.auto.json
-  ${appName} compose     使用 --draft 路径或内置文案生成报告
-  ${appName} validate    对照 facts.json 检查 wrapped.json
-  ${appName} preview     重新生成离线 HTML，可加 --open
-  ${appName} export      导出 PNG，--page 支持页码、receipt、badge、calendar、extra-N、all
-  ${appName} serve       启动自托管分享服务
-  ${appName} publish     预览将上传的内容。加 --url 和 --confirm 才发送
-  ${appName} unpublish   用 --id 和原 --url 撤销分享
-  ${appName} skill       显示 Skill。skill install 安装到本机
+  ${appName} [run]       统计本机日志，用内置文案直接生成年报
+  ${appName} demo        用虚构数据生成示例，不读个人日志
 
-  --editor                 collect 新建目录并返回选题。compose 读取 draft.json，审稿并导出称号卡和故事海报
+让 AI 写稿
+  ${appName} collect     统计本机日志，新建报告目录并返回选题
+  ${appName} brief       重新列出已有报告的选题和候选称号，--all 展开全部
+  ${appName} compose     检查 draft.json，通过后生成网页、称号卡和一页海报
+
+查看和分享
+  ${appName} export      导出图片，--page 支持页码、receipt、badge、calendar、extra-N、all
+                         --page web 导出可以放到网上的网页 share.html
+  ${appName} inspect     查看读到了哪些日志、覆盖哪些日期
+  ${appName} skill       显示写稿指南，skill install 安装到本机
+
   --year 2026              目标自然年，默认当前年
+  --open                   生成后用浏览器打开
+  --sources codex,claude   只读指定来源，默认全部
+                           ${sources.slice(0, 13).join(" ")}
+                           ${sources.slice(13).join(" ")}
+  --phrases                在本机统计预置短语，默认关，不导出原文
+  --paid CNY:123.45        手填全年实付，显示在年度小票
+  --dir 目录               报告目录，默认 ~/.${appName}/年份，collect 默认新建
   --tz Asia/Shanghai       IANA 时区，默认系统时区
-  --dir 目录               读写同一个工作目录，默认 ~/.${appName}/年份
+  --until ISO时间          截止点，不包含该时刻，须有时区
   --home 目录              隔离的数据源根，忽略所有自定义客户端路径
-  --sources codex,claude   仅扫描指定来源，完整清单见 sources
   --cursor-csv 文件        导入个人 Cursor 用量 CSV
   --ledger 名称            年度用量账本，cc-switch、native、combined 或 magpie，默认按覆盖天数选择
-  --paid CNY:123.45        可选，手填目标年实付，会显示在年度小票。与日志估价分开
-  --phrases                允许本地短语统计，默认关，不导出原文
   --no-cache               不复用或写入 Codex 文件摘要
-  --until ISO时间          截止点，不包含该时刻，须有时区
-  --draft 文件或 -         指定 Agent 稿件，- 表示从标准输入读
-  --page 页码或名称        第 1 页为封面。compose --editor 选择故事页，默认第 2 页
-  --hide-cost              导出或发布 --page receipt 时隐去金额
-  --url HTTPS地址          分享域名，本地测试允许 http://127.0.0.1:端口
-  --days 30                链接有效天数，1–365
-  --port 4747 --host IP    服务监听设置，默认仅本机
+  --draft 文件或 -         compose 使用的稿件，默认报告目录里的 draft.json，- 表示标准输入
+  --page 页码或名称        第 1 页为封面。compose 默认导出第 2 页
+  --hide-cost              导出 receipt 或 web 时隐去金额
   --target 目录            安装 Skill 的父目录，默认 ~/.codex/skills`;
 
 const str = { type: "string" } as const,
@@ -103,16 +92,9 @@ async function main() {
       "no-cache": flag,
       "hide-cost": flag,
       all: flag,
-      editor: flag,
       draft: str,
       open: flag,
       page: str,
-      days: str,
-      url: str,
-      id: str,
-      confirm: flag,
-      port: str,
-      host: str,
       target: str,
     },
   });
@@ -120,12 +102,9 @@ async function main() {
   for (const [name, value] of Object.entries(v)) {
     if (typeof value === "string" && !value.trim()) throw new Error("--" + name + " 不能为空。");
   }
-  if (v.editor && !["collect", "brief", "compose"].includes(cmd))
-    throw new Error("--editor 只适用于 collect、brief 或 compose。");
-  if (v.draft && !["run", "demo", "compose", "review"].includes(cmd))
-    throw new Error("--draft 只适用于 run、demo、compose 或 review。");
-  if (v["hide-cost"] && (!["export", "publish"].includes(cmd) || v.page !== "receipt"))
-    throw new Error("隐藏金额用于 export 或 publish，请加 --page receipt。");
+  if (v.draft && cmd !== "compose") throw new Error("--draft 只适用于 compose。");
+  if (v["hide-cost"] && (cmd !== "export" || !["receipt", "web"].includes(v.page ?? "")))
+    throw new Error("--hide-cost 用于 export --page receipt 或 export --page web。");
   if ((v.paid != null || v.ledger != null) && !["run", "collect"].includes(cmd))
     throw new Error("--paid 和 --ledger 只适用于 run 或 collect。");
   if (v.help || cmd === "help") {
@@ -134,18 +113,6 @@ async function main() {
   }
   if (v.version) {
     console.log(version);
-    return;
-  }
-  if (cmd === "portraits") {
-    console.log(
-      portraitCatalog
-        .map(({ id, name, description }) => id.padEnd(14) + name + " · " + description + " · " + criteria[id])
-        .join("\n"),
-    );
-    return;
-  }
-  if (cmd === "sources") {
-    console.log(sources.map((id) => id.padEnd(14) + sourceLabels[id]).join("\n"));
     return;
   }
   if (v["cursor-csv"] && !["collect", "run"].includes(cmd)) throw new Error("--cursor-csv 只适用于 run 或 collect。");
@@ -164,58 +131,14 @@ async function main() {
   const year = positive(v.year ?? defaultYear, 2000, 2100);
   const home = v.home ? resolve(v.home) : undefined;
   const root = join(home ?? homedir(), "." + appName);
-  const folder = cmd === "serve" ? "service" : cmd === "demo" ? "demo" : String(year);
+  const folder = cmd === "demo" ? "demo" : String(year);
   let dir = resolve(v.dir ?? join(root, folder));
-  if (cmd === "collect" && v.editor && !v.dir) {
+  if (cmd === "collect" && !v.dir) {
     privateDir(root);
     dir = mkdtempSync(dir + "-");
   }
   const file = (s: string) => join(dir, s);
-  const base = v.url ?? process.env.PUBLIC_ORIGIN;
-  if (cmd === "serve") {
-    const port = positive(v.port ?? process.env.PORT ?? "4747", 0, 65535),
-      host = v.host ?? "127.0.0.1";
-    if (!base && !["127.0.0.1", "localhost"].includes(host)) throw new Error("对外监听时需提供 HTTPS PUBLIC_ORIGIN。");
-    privateDir(dir);
-    const server = sharingServer({
-      file: file("reports.sqlite"),
-      origin: base,
-      token: setting("PUBLISH_TOKEN"),
-      packageFile: setting("PUBLIC_PACKAGE"),
-    });
-    server.on("error", (e) => {
-      console.error(e.message);
-      process.exitCode = 1;
-    });
-    server.listen(port, host, () => {
-      const bound = server.address();
-      console.log(`Dear Human · ${base ?? "http://127.0.0.1:" + (typeof bound === "object" && bound?.port)}`);
-    });
-    for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => server.close());
-    return;
-  }
-  if (cmd === "unpublish") {
-    if (!base || !v.id) throw new Error("请指定 --url 和 --id。");
-    console.log(await removePublished(dir, v.id, base));
-    return;
-  }
-  if (
-    ![
-      "run",
-      "collect",
-      "demo",
-      "inspect",
-      "awards",
-      "brief",
-      "review",
-      "draft",
-      "compose",
-      "preview",
-      "validate",
-      "export",
-      "publish",
-    ].includes(cmd)
-  )
+  if (!["run", "collect", "demo", "inspect", "brief", "compose", "export"].includes(cmd))
     throw new Error("未知命令，请查看 --help。");
   const factPath = file("facts.json"),
     wrappedPath = file("wrapped.json"),
@@ -223,8 +146,6 @@ async function main() {
   const draftFile = file("draft.json");
   let facts: Facts;
   if (cmd === "collect" || cmd === "run") {
-    if (v.editor && [factPath, wrappedPath, html, draftFile].some((p) => existsSync(p)))
-      throw new Error("该目录已有年报文件。改稿请沿用 brief --editor，新建请另选 --dir 或省略它。");
     const options = v.sources?.split(",").map((t) => {
       const key = t.trim().toLowerCase();
       return z.enum(sources).parse(key === "dsh" ? "deepseek" : key === "grokbuild" ? "grok" : key);
@@ -232,6 +153,8 @@ async function main() {
     const cursorCsv = v["cursor-csv"] ? resolve(v["cursor-csv"]) : undefined;
     if (cursorCsv && options && !options.includes("cursor"))
       throw new Error("使用 --cursor-csv 时应在 --sources 中包含 cursor。");
+    if (cmd === "collect" && [factPath, wrappedPath, html, draftFile].some((p) => existsSync(p)))
+      throw new Error("该目录已有年报文件。改稿请用 brief，新建请另选 --dir 或省略它。");
     const until = v.until ? Date.parse(z.iso.datetime({ offset: true }).parse(v.until)) : Date.now();
     facts = await collect({
       year,
@@ -247,18 +170,13 @@ async function main() {
       progress: console.error,
     });
     if (cmd === "collect") {
-      const selection = v.editor && editorBrief(facts, !!v.all);
+      const selection = editorBrief(facts, !!v.all);
       write(factPath, jsonText(facts));
-      if (selection) {
-        if (!selection.choices.length) {
-          console.error("没有可用的年报素材。请核对年份和日志目录，或用 inspect 查看采集范围。");
-          process.exitCode = 1;
-        }
-        console.log(JSON.stringify({ dir, draft: draftFile, ...selection }));
-        return;
+      if (!selection.choices.length) {
+        console.error("没有可用的年报素材。请核对年份和日志目录，或用 inspect 查看采集范围。");
+        process.exitCode = 1;
       }
-      console.error(`${facts.highlights.length} 个候选事实 · ${factPath}`);
-      console.log(JSON.stringify(facts.coverage, null, 2));
+      console.log(JSON.stringify({ dir, draft: draftFile, ...selection }));
       return;
     }
   } else if (cmd === "demo") {
@@ -268,18 +186,7 @@ async function main() {
   } else facts = factsSchema.parse(readJson(factPath));
   if (v.year != null && cmd !== "demo" && year !== facts.year)
     throw new Error("facts.json 属于 " + facts.year + " 年，和 --year 不符。请核对 --dir。");
-  if (cmd === "awards") {
-    console.log(JSON.stringify(awards(facts), null, 2));
-    return;
-  }
-  if (cmd === "review") {
-    if (!v.draft) throw new Error("review 需要 --draft 文件或 -。");
-    const check = review(facts, readJson(v.draft));
-    console.log(JSON.stringify(check, null, 2));
-    if (!check.ok) process.exitCode = 1;
-    return;
-  }
-  if (cmd === "brief" && v.editor) {
+  if (cmd === "brief") {
     console.log(JSON.stringify(editorBrief(facts, !!v.all)));
     return;
   }
@@ -303,23 +210,8 @@ async function main() {
     );
     return;
   }
-  if (cmd === "brief") {
-    const data = brief(facts);
-    if (!v.all) data.choices = data.choices.slice(0, storyLimit);
-    console.log(JSON.stringify(data, null, 2));
-    return;
-  }
-  if (cmd === "draft") {
-    const path = file("draft.auto.json");
-    write(path, jsonText(autoDraft(facts)));
-    console.log(path);
-    return;
-  }
-  const creating = cmd === "compose" || cmd === "demo" || cmd === "run";
-  const editing = cmd === "compose" && v.editor;
-  const draftPath = v.draft ?? (editing ? draftFile : cmd === "demo" ? join(pkg, "examples/letter.json") : undefined);
-  const draft = draftPath ? readJson(draftPath) : undefined;
-  const prepared = editing ? prepareDraft(facts, draft) : undefined;
+  const draft = cmd === "compose" ? readJson(v.draft ?? draftFile) : undefined;
+  const prepared = cmd === "compose" ? prepareDraft(facts, draft) : undefined;
   if (prepared && !prepared.wrapped) {
     console.log(JSON.stringify(prepared.check, null, 2));
     process.exitCode = 1;
@@ -327,30 +219,23 @@ async function main() {
   }
   const wrapped =
     prepared?.wrapped ??
-    (creating ? compose(facts, draftPath ? draft : autoDraft(facts)) : verify(facts, readJson(wrappedPath)));
-  if (cmd === "validate") {
-    console.log(`校验通过 · ${wrapped.stories.length} 个故事`);
-    return;
-  }
+    (cmd === "run"
+      ? compose(facts, autoDraft(facts))
+      : cmd === "demo"
+        ? compose(facts, readJson(join(pkg, "examples/letter.json")))
+        : verify(facts, readJson(wrappedPath)));
   const report = display(wrapped);
-  if (cmd === "publish") {
-    const bonus = v.page?.startsWith("extra-") ? extras(facts, wrapped) : null;
-    const data = bonus
-      ? publication({ ...report, stories: [bonus[positive(v.page!.slice(6), 1, bonus.length) - 1]] }, "2")
-      : publication(report, v.page, v["hide-cost"]);
-    const days = positive(v.days ?? "30", 1, 365);
-    if (!v.confirm) {
-      console.log(JSON.stringify({ report: data, days }, null, 2));
-      console.error("仅预览，未发送。");
-      return;
-    }
-    if (!base) throw new Error("需提供 --url 或 PUBLIC_ORIGIN。");
-    const result = await publish(dir, base, data, days, setting("PUBLISH_TOKEN"));
-    console.log(JSON.stringify(result, null, 2));
-    return;
-  }
+  const demo = cmd === "demo" || facts.coverage.length === 0;
   if (cmd === "export") {
     const page = v.page ?? "badge";
+    if (page === "web") {
+      const path = file("share.html");
+      write(path, renderHtml(shareable(wrapped, v["hide-cost"]), { shared: true, demo }));
+      // 其他文件只有本人可读，这一份要能被网页服务器读取。
+      chmodSync(path, 0o644);
+      console.log(path);
+      return;
+    }
     const save = (name: string, image: Buffer) => {
       const path = file(name + ".png");
       write(path, image);
@@ -358,6 +243,7 @@ async function main() {
     };
     if (page.startsWith("extra-")) {
       const more = extras(facts, wrapped);
+      if (!more.length) throw new Error("这份年报没有加映卡。");
       const n = positive(page.slice(6), 1, more.length);
       return save("extra-" + n, await renderBonus(report, more[n - 1]));
     }
@@ -376,19 +262,19 @@ async function main() {
       let i = 0;
       for await (const image of renderPages(report)) write(join(folder, index(i++)), image);
       for (const [n, s] of more.entries()) write(join(folder, "extra-" + index(n)), await renderBonus(report, s));
-      if (report.receipt) write(join(folder, "receipt-hidden.png"), await renderPng(report, "receipt", false, true));
+      if (report.receipt) write(join(folder, "receipt-hidden.png"), await renderPng(report, "receipt", true));
       if (calendar) write(join(folder, "model-calendar.png"), calendar);
       console.log(folder);
       return;
     }
     const name = v["hide-cost"] ? "receipt-hidden" : page === "receipt" || page === "badge" ? page : "page-" + page;
-    return save(name, await renderPng(report, page, false, v["hide-cost"]));
+    return save(name, await renderPng(report, page, v["hide-cost"]));
   }
   const files: Record<string, string | Buffer> = {
-    ...(cmd === "run" || cmd === "demo" ? { [factPath]: jsonText(facts) } : {}),
-    ...(creating ? { [wrappedPath]: jsonText(wrapped) } : {}),
+    ...(cmd === "compose" ? {} : { [factPath]: jsonText(facts) }),
+    [wrappedPath]: jsonText(wrapped),
     [html]: renderHtml(report, {
-      demo: cmd === "demo" || facts.coverage.length === 0,
+      demo,
       localAnnual: facts.annual,
       local: { facts, wrapped },
     }),
@@ -400,7 +286,7 @@ async function main() {
       poster = file("page-" + page + ".png");
     files[badge] = await renderPng(report, "badge");
     files[poster] = await renderPng(report, String(page));
-    if (draftPath === "-") files[draftFile] = jsonText(draft);
+    if (v.draft === "-") files[draftFile] = jsonText(draft);
     output = JSON.stringify({ html, badge, poster, page, ...prepared.check }, null, 2);
   }
   writeFiles(files);

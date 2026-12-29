@@ -547,7 +547,7 @@ function bookTabs({ el, line, text, sheet, fmt, selectedMonth }) {
       last = y.days.at(-1)[0];
     let focused = focusedDay && focusedDay >= first && focusedDay <= last ? focusedDay : busiest[0],
       key = 0;
-    const credits = (report.receipt.ledger === "native" || report.receipt.ledger === "combined") ? " 条记录" : " 次请求";
+    const credits = report.receipt.ledger === "native" || report.receipt.ledger === "combined" ? " 条记录" : " 次请求";
     const select = el(sheet, "div", "", "picks");
     const month = el(sheet, "div", "", "day-step");
     const previous = el(month, "button", "‹"),
@@ -676,15 +676,7 @@ function encore(index) {
   choose.onchange = () => encore(+choose.value);
   const scene = make(panel, "div");
   scene.className = "extra-page";
-  scene.innerHTML = poster(
-    { year: report.year, persona: report.persona, stories: [t] },
-    1,
-    images,
-    colors,
-    false,
-    true,
-    true,
-  );
+  scene.innerHTML = poster({ year: report.year, persona: report.persona, stories: [t] }, 1, images, colors, true, true);
   scene.firstElementChild.setAttribute("aria-label", t.title + "，" + metric(t) + t.unit + "。" + t.body);
   const play = () => animateScene(scene, t, null, "extra");
   if (t.figure) {

@@ -4,9 +4,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { zstdCompressSync, gzipSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 import { collect } from "../dist/collect/index.js";
+import { prepareDraft } from "../dist/content/editor.js";
 
 export const run = (home, extras = {}) =>
   collect({ year: 2026, timeZone: "Asia/Shanghai", until: Date.parse("2027-01-01T00:00:00Z"), home, ...extras });
+export const review = (facts, draft) => prepareDraft(facts, draft).check;
 export const get = (facts, k) => facts.highlights.find((f) => f.id === k)?.values;
 export function temp(t) {
   const home = mkdtempSync(join(tmpdir(), "dear-human-test-"));

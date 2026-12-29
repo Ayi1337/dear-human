@@ -8,6 +8,6 @@ export const { name: appName, version }: { name: string; version: string } = JSO
 );
 export const skillDir = join(pkg, "skills", appName);
 
-export function setting(key: "PUBLISH_TOKEN" | "PUBLIC_PACKAGE" | "FONT" | "FONT_FILE") {
-  return process.env["DEAR_HUMAN_" + key] ?? process.env["WRAPPED_" + key];
+export function setting(key: "FONT" | "FONT_FILE") {
+  return process.env["DEAR_HUMAN_" + key];
 }

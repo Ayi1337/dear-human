@@ -135,7 +135,7 @@ export const draftSchema = z.strictObject({
 });
 const row = z.strictObject({ label: brief(48), value: brief(54) });
 const axis = z.array(z.int().min(0).max(100));
-const heading = { title: brief(64), note: brief(68).optional(), source: brief(40).optional() };
+const heading = { title: brief(64) };
 const figure = z.discriminatedUnion("kind", [
   z.strictObject({ ...heading, kind: z.literal("heat"), tiles: z.string().regex(/^[.0-4]{365,366}$/) }),
   z.strictObject({
@@ -250,7 +250,6 @@ export const publicSchema = z.strictObject({
   stories: z.array(story).min(1).max(storyLimit),
 });
 export const wrappedSchema = publicSchema.extend({
-  layout: z.enum(["poster", "edition"]).optional(),
   credit: z.strictObject({ id, template: brief(120) }).optional(),
   stories: z
     .array(story.extend({ id, template: brief(120) }))
@@ -263,11 +262,3 @@ export type Coverage = z.infer<typeof coverage>;
 export type Draft = z.infer<typeof draftSchema>;
 export type Report = z.infer<typeof publicSchema>;
 export type Wrapped = z.infer<typeof wrappedSchema>;
-
-export const publishedSchema = z.union([
-  publicSchema,
-  z.strictObject({ version: z.literal(1), year, only: z.literal("story"), story }),
-  z.strictObject({ version: z.literal(1), year, only: z.literal("badge"), persona }),
-  z.strictObject({ version: z.literal(1), year, only: z.literal("receipt"), receipt }),
-]);
-export type Published = z.infer<typeof publishedSchema>;

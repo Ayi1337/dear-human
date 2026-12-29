@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { storyColors, portraits, portraitFor } from "./art.js";
-import type { Annual, Report, Published, Facts, Wrapped } from "./types.js";
+import type { Annual, Report, Facts, Wrapped } from "./types.js";
 import { hideCost } from "./collect/annual.js";
 import { booklet, byDate, sum, raceFrames } from "./yearbook/summary.js";
 import { calendarData, calendarPoster } from "./calendar.js";
 import type { Yearbook } from "./yearbook/schema.js";
 import { references } from "./yearbook/events.js";
-import { checkPublic, inspectPublished, extras } from "./content/compose.js";
+import { checkPublic, display, extras } from "./content/compose.js";
 import { brand } from "./content/figures.js";
 import { atelier } from "./ink.js";
 import { spread, paperColor } from "./spread.js";
@@ -24,8 +24,7 @@ function picture(key: string) {
   return files.get(key)!;
 }
 
-type PublishedPage = "cover" | "badge" | "story" | "receipt";
-function assets(r: Report, only?: PublishedPage, calendar = false) {
+function assets(r: Report, only?: "cover" | "badge" | "story" | "receipt", calendar = false) {
   const images: Record<string, string> = {};
   const palette: Record<string, string> = { ...colors };
   let portraitDescription;
@@ -63,7 +62,7 @@ export async function* renderPages(input: Report) {
     yield rasterize(poster(report, i, bundle.images, bundle.colors));
   }
 }
-export async function renderPng(r: Report, page?: string, wide = false, mask = false) {
+export async function renderPng(r: Report, page?: string, mask = false) {
   r = checkPublic(r);
   if (mask) {
     if (page !== "receipt" || !r.receipt) throw new Error("隐藏金额仅支持 --page receipt。");
@@ -74,14 +73,14 @@ export async function renderPng(r: Report, page?: string, wide = false, mask = f
   const bundle = story
     ? assets({ ...r, stories: [story] }, "story")
     : assets(r, i === 0 ? "cover" : i === pageNumber("badge", r) ? "badge" : "receipt");
-  const svg = poster(r, i, bundle.images, bundle.colors, wide);
+  const svg = poster(r, i, bundle.images, bundle.colors);
   const { rasterize } = await import("./png.js");
   return rasterize(svg);
 }
 export async function renderBonus(r: Report, story: Report["stories"][number]) {
   const single = checkPublic({ version: 1, year: r.year, persona: r.persona, stories: [story] });
   const { rasterize } = await import("./png.js");
-  return rasterize(poster(single, 1, assets(single, "story").images, colors, false, true));
+  return rasterize(poster(single, 1, assets(single, "story").images, colors, true));
 }
 export async function renderCalendar(y: Yearbook, year: number) {
   const data = calendarData(booklet(y));
@@ -91,45 +90,16 @@ export async function renderCalendar(y: Yearbook, year: number) {
 }
 const attr = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-function asPages(input: Published) {
-  if (!("only" in input)) return { report: input };
-  const { only, year } = input;
-  const report: Report =
-    only === "story"
-      ? {
-          version: 1,
-          year,
-          persona: { name: input.story.title.slice(0, 8), tagline: "本机 AI 年度回放" },
-          stories: [input.story],
-        }
-      : only === "receipt"
-        ? {
-            version: 1,
-            year,
-            persona: { name: "年度小票", tagline: "本机 AI 年度小票" },
-            stories: [],
-            receipt: input.receipt,
-          }
-        : { version: 1, year, persona: input.persona, stories: [] };
-  return { report, only };
-}
-export function publication(r: Report, page?: string, mask = false): Published {
-  if (mask && page !== "receipt") throw new Error("隐藏金额仅支持 --page receipt。");
-  if (page == null) return r;
-  const i = pageNumber(page, r);
-  if (!i) throw new Error("单独发布请选故事页、小票或称号卡。");
-  if (r.receipt && i === r.stories.length + 1)
-    return { version: 1, year: r.year, only: "receipt", receipt: mask ? hideCost(r.receipt) : r.receipt };
-  return i > r.stories.length
-    ? { version: 1, year: r.year, only: "badge", persona: r.persona }
-    : { version: 1, year: r.year, only: "story", story: r.stories[i - 1] };
-}
-export async function socialImage(input: Published) {
-  const { report: r, only } = asPages(inspectPublished(input));
-  const bundle = assets(r, only ?? "badge");
-  const svg = poster(r, only ? 1 : pageNumber("badge", r), bundle.images, bundle.colors, true);
-  const { rasterize } = await import("./png.js");
-  return rasterize(svg);
+// 放到网上的版本。隐去金额时，讲费用的故事和引用金额的称号签名也一起拿掉。
+const costStories = ["annual.estimate", "annual.paid"];
+export function shareable(wrapped: Wrapped, hide = false): Report {
+  if (!hide) return display(wrapped);
+  const stories = wrapped.stories.filter((s) => !costStories.includes(s.id));
+  if (!stories.length) throw new Error("这份年报只有费用故事，隐去金额后没有可分享的内容。");
+  const report = display({ ...wrapped, stories });
+  if (report.receipt) report.receipt = hideCost(report.receipt);
+  if (wrapped.credit && costStories.includes(wrapped.credit.id)) report.persona.tagline = "账本已经合上，金额保密。";
+  return report;
 }
 const players = new Map<boolean, string>();
 function player(local: boolean) {
@@ -157,9 +127,8 @@ function player(local: boolean) {
 }
 
 type PageOptions = {
-  publicURL?: string;
+  shared?: boolean;
   demo?: boolean;
-  download?: boolean;
   localAnnual?: Annual;
   local?: { facts: Facts; wrapped: Wrapped };
 };
@@ -185,20 +154,16 @@ function section(id: string) {
   };
   return map[id.split(".")[0]];
 }
-export function renderHtml(
-  input: Published,
-  { publicURL, demo = false, download = false, localAnnual, local }: PageOptions = {},
-) {
-  const { report: r, only } = asPages(inspectPublished(input));
-  const label = only === "story" ? r.stories[0].title : r.persona.name;
-  const name = attr(`${demo ? "体验样例 · " : ""}Dear Human, ${r.year} · ${label}`);
-  const meta = publicURL
-    ? `<meta property="og:title" content="${name}"><meta property="og:type" content="website"><meta property="og:description" content="${attr((only === "story" ? r.stories[0].body : r.persona.tagline).replaceAll("\n", " "))}"><meta property="og:image" content="${attr(publicURL)}/og.png"><meta property="og:url" content="${attr(publicURL)}"><meta name="twitter:card" content="summary_large_image">`
+export function renderHtml(input: Report, { shared = false, demo = false, localAnnual, local }: PageOptions = {}) {
+  const r = checkPublic(input);
+  const name = attr(`${demo ? "体验样例 · " : ""}Dear Human, ${r.year} · ${r.persona.name}`);
+  const meta = shared
+    ? `<meta property="og:title" content="${name}"><meta property="og:type" content="website"><meta property="og:description" content="${attr(r.persona.tagline.replaceAll("\n", " "))}">`
     : "";
-  const privateView = !publicURL && !only && local?.facts.yearbook && !r.receipt?.hiddenCost ? local : undefined;
+  const privateView = !shared && local?.facts.yearbook && !r.receipt?.hiddenCost ? local : undefined;
   const bonus = privateView ? extras(privateView.facts, privateView.wrapped) : [];
   let breakdown;
-  if (!publicURL && !only && r.receipt && localAnnual) {
+  if (!shared && r.receipt && localAnnual) {
     const { first, last, fresh, read, write, unsplit, output, models, modelCount, modelRecords, clients, months } =
       localAnnual;
     breakdown = {
@@ -218,7 +183,7 @@ export function renderHtml(
   }
   const data = JSON.stringify({
     report: r,
-    ...assets({ ...r, stories: [...r.stories, ...bonus] }, only, !!privateView),
+    ...assets({ ...r, stories: [...r.stories, ...bonus] }, undefined, !!privateView),
     ...(privateView
       ? {
           bonus,
@@ -243,10 +208,8 @@ export function renderHtml(
           },
         }
       : {}),
-    publicURL,
-    only,
+    shared,
     demo,
-    download,
     breakdown,
   }).replaceAll("<", "\\u003c");
   return web("index.html")

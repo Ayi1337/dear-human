@@ -307,16 +307,6 @@
                     "minLength": 1,
                     "maxLength": 64
                   },
-                  "note": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 68
-                  },
-                  "source": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  },
                   "kind": {
                     "type": "string",
                     "const": "heat"
@@ -340,16 +330,6 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
-                  },
-                  "note": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 68
-                  },
-                  "source": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
                   },
                   "kind": {
                     "type": "string",
@@ -406,16 +386,6 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
-                  },
-                  "note": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 68
-                  },
-                  "source": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
                   },
                   "kind": {
                     "type": "string",
@@ -492,16 +462,6 @@
                     "minLength": 1,
                     "maxLength": 64
                   },
-                  "note": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 68
-                  },
-                  "source": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  },
                   "kind": {
                     "type": "string",
                     "const": "months"
@@ -537,16 +497,6 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
-                  },
-                  "note": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 68
-                  },
-                  "source": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
                   },
                   "kind": {
                     "type": "string",
@@ -599,16 +549,6 @@
                     "minLength": 1,
                     "maxLength": 64
                   },
-                  "note": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 68
-                  },
-                  "source": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  },
                   "kind": {
                     "type": "string",
                     "const": "ratio"
@@ -659,16 +599,6 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
-                  },
-                  "note": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 68
-                  },
-                  "source": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
                   },
                   "kind": {
                     "type": "string",
@@ -733,13 +663,6 @@
         ],
         "additionalProperties": false
       }
-    },
-    "layout": {
-      "type": "string",
-      "enum": [
-        "poster",
-        "edition"
-      ]
     },
     "credit": {
       "type": "object",

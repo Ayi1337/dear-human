@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { autoDraft, compose, display, verify } from "../dist/content/compose.js";
-import { publication, renderHtml, renderPng } from "../dist/render.js";
+import { renderHtml, renderPng } from "../dist/render.js";
 import { temp, raw, log } from "./fixtures.mjs";
 import { installSkill } from "../dist/files.js";
 
@@ -70,39 +70,27 @@ test("同组或同回合只用一次，重写时核对数值、证据与版本",
     assert.throws(() => verify(facts, changed(report, mutate)));
   }
 });
-test("单页、称号、整份报告只带允许公开的字段", () => {
+test("网页只带允许公开的字段，不引用外部文件", async () => {
   const p = display(report);
-  const story = publication(p, "2"),
-    badge = publication(p, "badge");
-  assert.equal(story.story.title, p.stories[0].title);
-  assert.ok(!("persona" in story));
-  assert.ok(!("stories" in badge));
-  assert.throws(() => publication(p, "1"));
-  assert.throws(() => publication(p, "../5"));
-  for (const x of [story, badge, p]) {
-    const markup = renderHtml(x);
-    const payload = JSON.parse(markup.split('id="payload" type="application/json">')[1].split("</script>")[0]);
-    assert.ok(!JSON.stringify(payload.report).includes("template"));
-    assert.ok(!JSON.stringify(payload.report).includes("highlights"));
-    assert.ok(markup.includes("data:image/png;base64,"));
-    assert.ok(!markup.includes("<script src="));
-    assert.ok(!markup.includes(draft.stories[0].id));
-  }
+  const markup = renderHtml(p, { shared: true });
+  const payload = JSON.parse(markup.split('id="payload" type="application/json">')[1].split("</script>")[0]);
+  assert.deepEqual(payload.report, p);
+  assert.doesNotMatch(JSON.stringify(payload.report), /template|highlights/);
+  assert.ok(markup.includes("data:image/png;base64,"));
+  assert.ok(!markup.includes("<script src="));
+  assert.ok(!markup.includes(draft.stories[0].id));
+  await assert.rejects(renderPng(p, "../5"), /页码/);
 });
-test("CLI PNG 是真实竖版和横版 PNG，有封面、内页、称号卡", async () => {
-  for (const [n, wide] of [
-    ["cover", false],
-    ["2", false],
-    ["badge", true],
-  ]) {
-    const png = await renderPng(display(report), n, wide);
+test("CLI PNG 是真实竖版 PNG，有封面、内页、称号卡", async () => {
+  for (const n of ["cover", "2", "badge"]) {
+    const png = await renderPng(display(report), n);
     assert.equal(png.subarray(1, 4).toString(), "PNG");
-    assert.equal(png.readUInt32BE(16), wide ? 1200 : 1080);
-    assert.equal(png.readUInt32BE(20), wide ? 630 : 1440);
+    assert.equal(png.readUInt32BE(16), 1080);
+    assert.equal(png.readUInt32BE(20), 1440);
     assert.ok(png.length > 30000);
   }
 });
-test("端到端使用隔离目录采集、改写和导出，默认发布不发送", (t) => {
+test("端到端使用隔离目录采集、改写，导出可以上传的网页", (t) => {
   const home = temp(t),
     dir = join(home, "out");
   log(home, ".codex/sessions/rollout-test.jsonl", raw());
@@ -113,16 +101,20 @@ test("端到端使用隔离目录采集、改写和导出，默认发布不发�
     });
   cli("collect", "--phrases");
   assert.equal(JSON.parse(cli("inspect")).overview.codex.completed, 1);
-  const [first] = JSON.parse(cli("brief")).choices;
-  assert.equal(first.source, "annual");
-  assert.equal(first.id, "annual.days");
-  assert.equal(first.quality, "observed");
-  const path = cli("draft").trim();
-  cli("compose", "--draft", path);
-  assert.match(cli("validate"), /校验通过/);
-  assert.match(cli("preview"), /wrapped.html/);
-  assert.equal(JSON.parse(cli("publish", "--page", "badge", "--url", "http://127.0.0.1:1")).report.only, "badge");
+  const days = JSON.parse(cli("brief")).choices.find((c) => c.id === "annual.days");
+  assert.equal(days.source, "annual");
+  assert.equal(days.quality, "observed");
+  writeFileSync(join(dir, "draft.json"), JSON.stringify(autoDraft(JSON.parse(readFileSync(join(dir, "facts.json"))))));
+  assert.equal(JSON.parse(cli("compose")).html, join(dir, "wrapped.html"));
   assert.doesNotMatch(readFileSync(join(dir, "wrapped.html"), "utf8"), /CANARY/);
+  const share = cli("export", "--page", "web").trim();
+  assert.equal(share, join(dir, "share.html"));
+  assert.equal(statSync(share).mode & 0o777, 0o644);
+  assert.equal(statSync(join(dir, "wrapped.html")).mode & 0o777, 0o600);
+  const html = readFileSync(share, "utf8");
+  assert.match(html, /property="og:title"/);
+  assert.doesNotMatch(html, /CANARY|"yearbook":|"breakdown":|"bonus":|"chapters":/);
+  for (const cmd of ["publish", "serve", "unpublish"]) assert.throws(() => cli(cmd), /未知命令/);
 });
 
 test("安装的 Skill 从任意位置使用当前构建，同名目录不覆盖", (t) => {

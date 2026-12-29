@@ -7,16 +7,15 @@ import { profiles, makeProfile } from "../scripts/mock-profiles.mjs";
 import { portraitIds } from "../dist/art.js";
 import { awards, criteria } from "../dist/content/awards.js";
 import { autoDraft, compose, display, verify } from "../dist/content/compose.js";
-import { editorBrief, review } from "../dist/content/editor.js";
-import { publication } from "../dist/render.js";
-import { temp, run } from "./fixtures.mjs";
+import { editorBrief } from "../dist/content/editor.js";
+import { review, temp, run } from "./fixtures.mjs";
 
 const mocked = async (t, id, config) => {
   const home = join(temp(t), id);
   makeProfile(home, config);
   return run(home, { phrases: true, until: Date.parse("2027-01-01T00:00:00+08:00") });
 };
-test("二十四份原生日志覆盖全部角色，称号依据随故事入选，公开单卡不携带评分", async (t) => {
+test("二十四份原生日志覆盖全部角色，称号依据随故事入选，公开内容不携带评分", async (t) => {
   const wins = new Set();
   for (const p of profiles) {
     const f = await mocked(t, p.id, p.config);
@@ -34,7 +33,7 @@ test("二十四份原生日志覆盖全部角色，称号依据随故事入选�
       const check = review(f, d);
       assert.ok(check.ok && check.titleCheck.eligible && check.titleCheck.included);
       assert.doesNotMatch(
-        JSON.stringify(publication(display(w), "badge")),
+        JSON.stringify(display(w)),
         /SYNTHETIC_PRIVATE|titleCheck|titleChoices|score|reason|template|personaFact/,
       );
     }
@@ -92,8 +91,11 @@ test("CLI 评选从本地事实重现，不依赖全局排名或样本库", asyn
   writeFileSync(join(folder, "facts.json"), JSON.stringify(f));
   const runCli = (...args) =>
     JSON.parse(execFileSync(process.execPath, ["dist/cli.js", ...args, "--year", "2026", "--dir", folder]));
-  assert.deepEqual(runCli("awards"), awards(f));
-  assert.equal(runCli("brief", "--editor").titleChoices[0].id, "encore");
+  assert.equal(runCli("brief").titleChoices[0].id, "encore");
+  assert.deepEqual(
+    runCli("brief", "--all").titleChoices.map(({ id, fact, score }) => [id, fact, score]),
+    awards(f).map(({ id, fact, score }) => [id, fact, score]),
+  );
 });
 test("返场可以来自快速追加，不能由一次收工又回来触发", () => {
   const f = JSON.parse(readFileSync("examples/sample.json", "utf8"));
@@ -125,11 +127,10 @@ test("审稿提示周末日、时段、二级助手和快速追加的常见误�
   f.highlights.push(next);
   assert.match(check(next.id, "同一段对话里，机主返场 {n} 次。"), /合计/);
 });
-test("只拿到历史事实时也能复核原有称号，跨日与凌晨不合并", async (t) => {
+test("称号可以从事实复核，跨日与凌晨不合并", async (t) => {
   const f = await mocked(t, "stargazer", { days: 20, cross: true, hours: [23] });
   const w = compose(f, autoDraft(f));
   assert.equal(w.persona.portrait, "stargazer");
   assert.ok(awards(f).some((x) => x.id === "lunar"));
-  delete w.persona.portrait;
   assert.deepEqual(verify(f, w), w);
 });
