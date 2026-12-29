@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "persona": {
+    "name": "短句总导演",
+    "tagline": "机主写了 {chars} 个字，\nCodex 跑了 {commands} 条命令。",
+    "portrait": "director"
+  },
+  "personaFact": "phrases.peek",
+  "stories": [
+    {
+      "id": "annual.days",
+      "title": "周末抢戏",
+      "body": "全年有 AI 用量的 {n} 天里，周末占了 {weekends} 天。\n日历上坐边桌，戏份却快占了一半。"
+    },
+    {
+      "id": "clock.weekend",
+      "title": "这早班也太早了",
+      "body": "机主给 Codex 发消息，平日高峰在 {weekday} 点。\n周末挪到凌晨 {n} 点，早得像昨天。"
+    },
+    {
+      "id": "phrases.peek",
+      "title": "“看一下”查成了大案",
+      "body": "有条带“看一下”的消息，机主只写了 {chars} 个字。\nCodex 跑了 {commands} 条命令，放大镜都快磨花了。"
+    },
+    {
+      "id": "annual.tokens",
+      "title": "前情提要占了黄金档",
+      "body": "全年输入的 Token 里，{cachePct}% 来自缓存。\n跳过前情提要，这部剧就快到片尾了。"
+    },
+    {
+      "id": "book.half",
+      "title": "几天吃掉一半 Token？",
+      "body": "用量最高的 {n} 天，吃掉全年一半以上的 Token。\n剩下 {rest} 天组队，也没能追平。"
+    },
+    {
+      "id": "model.volume",
+      "title": "接单冠军吃得少",
+      "body": "{model} 接走了全年 {share}% 的请求。\n轮到分 Token，它只夹走了 {tokens}%。"
+    },
+    {
+      "id": "month.carousel",
+      "title": "奖杯全年在出差",
+      "body": "模型请求榜连换 {n} 次冠军。\n奖杯刚寄到，收件人又变了。"
+    },
+    {
+      "id": "app.brand",
+      "title": "门牌和工牌各写各的",
+      "body": "Claude Code 的 {total} 条记录里，\n{n} 条标着 DeepSeek。看门牌猜不出工牌。"
+    },
+    {
+      "id": "claude.maxRead",
+      "title": "这本书得换个硬壳",
+      "body": "Claude Code 对同一份文件发了 {n} 次读取请求。\n换成纸质版，书脊早该贴胶带了。"
+    },
+    {
+      "id": "image.factory",
+      "title": "快门是不是卡住了",
+      "body": "{month} 月 {day} 日，Codex 一轮生图 {n} 次。\n当月其余回合加起来才 {other} 次，像补拍的花絮。"
+    },
+    {
+      "id": "annual.estimate",
+      "title": "小票上的标点分工",
+      "body": "全年 {total} 个 Token，日志估价 {n} 美元。\n用量那栏忙着排逗号，美元那栏只要小数点。"
+    },
+    {
+      "id": "mix.thankTools",
+      "title": "工具箱的谢幕礼",
+      "body": "机主有 {cases} 轮短消息带着“谢谢”。\n这几轮里，Codex 的工具箱一次也没打开。"
+    }
+  ]
+}

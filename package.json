@@ -1,0 +1,62 @@
+{
+  "name": "dear-human",
+  "version": "0.1.0",
+  "description": "Your AI Wrapped. Turn local logs from Codex, Claude Code, Cursor and 19 more AI tools into a funny, shareable year in review. Local-first, no API key required.",
+  "keywords": [
+    "ai-wrapped",
+    "year-in-review",
+    "coding-agents",
+    "claude-code",
+    "codex",
+    "cursor",
+    "vibe-coding",
+    "ai-agents",
+    "token-usage",
+    "local-first",
+    "agent-skills"
+  ],
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.16"
+  },
+  "bin": {
+    "dear-human": "dist/cli.js"
+  },
+  "files": [
+    "dist/**/*.js",
+    "!dist/contracts.js",
+    "web/index.html",
+    "web/*.css",
+    "web/*.js",
+    "web/art/*.png",
+    "web/fonts/*.ttf",
+    "web/fonts/*-OFL.txt",
+    "skills/dear-human/SKILL.md",
+    "skills/dear-human/agents/openai.yaml",
+    "schema/*.schema.json",
+    "scripts/mock-home.mjs",
+    "scripts/mock-profiles.mjs",
+    "examples/sample.json",
+    "examples/letter.json",
+    "examples/mock-letter.json"
+  ],
+  "scripts": {
+    "build": "tsc && node dist/contracts.js",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "start": "node dist/cli.js",
+    "agent": "node scripts/agent.mjs",
+    "demo": "node dist/cli.js demo",
+    "mock": "node scripts/mock-home.mjs",
+    "mock:profiles": "node scripts/mock-profiles.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "zod": "^4.1.0",
+    "@resvg/resvg-wasm": "2.6.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3"
+  }
+}

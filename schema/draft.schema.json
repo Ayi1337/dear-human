@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "persona": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 9
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "portrait": {
+          "type": "string",
+          "enum": [
+            "foreman",
+            "dispatcher",
+            "courier",
+            "mini",
+            "terminal",
+            "encore",
+            "director",
+            "weekend",
+            "stargazer",
+            "lunar",
+            "collector",
+            "stamp",
+            "clockmaker",
+            "curator",
+            "artist",
+            "deck",
+            "packer",
+            "accountant",
+            "keeper",
+            "grower"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "tagline"
+      ],
+      "additionalProperties": false
+    },
+    "personaFact": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9.]{0,64}$"
+    },
+    "stories": {
+      "minItems": 1,
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-zA-Z0-9.]{0,64}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 18
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "art": {
+            "type": "string",
+            "enum": [
+              "team",
+              "night",
+              "movie",
+              "paper",
+              "repair",
+              "coffee",
+              "detective",
+              "calendar",
+              "rookie",
+              "wallet",
+              "repeat",
+              "bindery",
+              "prize",
+              "keys",
+              "camera",
+              "painter",
+              "meeting",
+              "slice",
+              "summit",
+              "timer",
+              "beeper",
+              "launch",
+              "power",
+              "scale",
+              "standby",
+              "baton",
+              "juggle",
+              "identity",
+              "duet",
+              "peak"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "persona",
+    "stories"
+  ],
+  "additionalProperties": false
+}

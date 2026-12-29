@@ -1,0 +1,435 @@
+{
+  "version": 1,
+  "year": 2026,
+  "timeZone": "Asia/Shanghai",
+  "until": "2026-12-28T00:00:00.000Z",
+  "phrases": true,
+  "coverage": [],
+  "overview": {},
+  "highlights": [
+    {
+      "id": "agents.children",
+      "group": "org",
+      "source": "codex",
+      "scope": "虚构的 Codex 体验样例",
+      "basis": "显式子线程总数，不代表并发",
+      "unit": "个子 Agent",
+      "values": {
+        "n": 18,
+        "grandchildren": 2,
+        "roots": 3
+      },
+      "quality": "observed"
+    },
+    {
+      "id": "phrases.peek",
+      "group": "peek",
+      "source": "codex",
+      "scope": "虚构的 Codex 体验样例",
+      "basis": "含“看一下”的短文本回合中，动作最多一轮里的命令数",
+      "unit": "条命令",
+      "values": {
+        "n": 46,
+        "tools": 74,
+        "commands": 46
+      },
+      "quality": "observed"
+    },
+    {
+      "id": "time.lateDays",
+      "group": "night",
+      "source": "codex",
+      "scope": "虚构的 Codex 体验样例",
+      "basis": "零点到凌晨五点前有开场的日期数",
+      "unit": "个夜晚",
+      "values": {
+        "n": 37,
+        "turns": 76
+      },
+      "quality": "observed"
+    },
+    {
+      "id": "scene.film",
+      "group": "film",
+      "source": "codex",
+      "scope": "虚构的 Codex 体验样例",
+      "basis": "文件变更与查看图片交替次数的单轮峰值",
+      "unit": "轮改完再看",
+      "values": {
+        "n": 23,
+        "chars": 14,
+        "views": 79,
+        "compactions": 2
+      },
+      "quality": "observed"
+    },
+    {
+      "id": "files.temporary",
+      "group": "temp",
+      "source": "codex",
+      "scope": "虚构的 Codex 体验样例",
+      "basis": "同一路径在同一回合内新增又删除的回合数",
+      "unit": "个回合",
+      "values": {
+        "n": 19
+      },
+      "quality": "observed"
+    },
+    {
+      "id": "retry.recover",
+      "group": "fix",
+      "source": "codex",
+      "scope": "虚构的 Codex 体验样例",
+      "basis": "同一条命令失败后、首次成功前有文件变更的回合数",
+      "unit": "个回合",
+      "values": {
+        "n": 48
+      },
+      "quality": "observed"
+    },
+    {
+      "id": "time.maxGapDays",
+      "group": "gap",
+      "source": "codex",
+      "scope": "虚构的 Codex 体验样例",
+      "basis": "同一线程中相邻开场时间的最大间隔",
+      "unit": "天",
+      "values": {
+        "n": 42.5
+      },
+      "quality": "observed"
+    },
+    {
+      "id": "mix.thankTools",
+      "group": "thanks",
+      "source": "codex",
+      "scope": "虚构的 Codex 体验样例",
+      "basis": "含“谢谢”的单条短消息回合的工具动作总数",
+      "unit": "次动作",
+      "values": {
+        "n": 0,
+        "cases": 6
+      },
+      "quality": "observed"
+    },
+    {
+      "id": "annual.days",
+      "group": "year.days",
+      "source": "annual",
+      "quality": "observed",
+      "unit": "天有用量",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "按有用量的日期去重。同一天跨客户端只算一次。周末按周六和周日计，连续天数取最长，不等于出勤",
+      "values": {
+        "n": 223,
+        "span": 350,
+        "firstMonth": 1,
+        "firstDay": 6,
+        "weekends": 37,
+        "streak": 6
+      }
+    },
+    {
+      "id": "annual.tokens",
+      "group": "year.tokens",
+      "source": "annual",
+      "quality": "observed",
+      "unit": "万 Token",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "合计 82,405,089 Token。新输入 3,157,713，缓存读 73,412,820，写 224,406，输出 5,610,150。缓存占比以全部输入为分母",
+      "values": {
+        "n": 8240.51,
+        "total": 82405089,
+        "input": 76794939,
+        "output": 5610150,
+        "read": 73412820,
+        "write": 224406,
+        "fresh": 3157713,
+        "unsplit": 0,
+        "cachePct": 95.6,
+        "days": 223,
+        "average": 369530
+      }
+    },
+    {
+      "id": "annual.cache",
+      "group": "year.tokens",
+      "source": "annual",
+      "quality": "observed",
+      "unit": "% 缓存读取",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "缓存读取 Token 占全部输入的比例。与命中请求数或费用节省比例无关",
+      "values": {
+        "n": 95.6,
+        "input": 76794939,
+        "read": 73412820
+      }
+    },
+    {
+      "id": "annual.records",
+      "group": "year.traffic",
+      "source": "annual",
+      "quality": "observed",
+      "unit": "次请求",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "明细按请求去重，日归档按 request_count 加权。相同客户端同一天两者重叠时选请求更多的一方",
+      "values": {
+        "n": 16029,
+        "days": 223,
+        "average": 72,
+        "clients": 2
+      }
+    },
+    {
+      "id": "annual.model",
+      "group": "year.model",
+      "source": "annual",
+      "quality": "observed",
+      "unit": "次请求",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "按有模型名的 16,029 条记录排名，占比以全部 16,029 条为分母。可能含别名。首位出现 175 天。第二名 5,343 条，出现 223 天",
+      "values": {
+        "n": 8502,
+        "days": 175,
+        "models": 3,
+        "tokens": 43589754,
+        "total": 16029,
+        "named": 16029,
+        "share": 53,
+        "tied": 0,
+        "active": 223,
+        "runnerDays": 223,
+        "runnerRecords": 5343
+      },
+      "model": "gpt-5-mini"
+    },
+    {
+      "id": "annual.estimate",
+      "group": "year.money",
+      "source": "annual",
+      "quality": "estimated",
+      "unit": "美元估价",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "只加总正美元金额，最后取整到美分。这些条目对应 100% 的 Token。日汇总可能含未标价请求，不推算实付或订阅费",
+      "values": {
+        "n": 272.49,
+        "quotedPct": 100,
+        "quotedTokens": 82405089,
+        "total": 82405089
+      }
+    },
+    {
+      "id": "annual.peak",
+      "group": "year.peak",
+      "source": "annual",
+      "quality": "observed",
+      "unit": "% 的年用量",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "单日 Token 峰值占本期累计量的比例。当天 4,858,245 Token，945次请求",
+      "values": {
+        "n": 5.9,
+        "month": 9,
+        "day": 18,
+        "tokens": 4858245,
+        "records": 945,
+        "days": 223,
+        "total": 82405089,
+        "native": 0
+      }
+    },
+    {
+      "id": "annual.peakTokens",
+      "group": "year.peak",
+      "source": "annual",
+      "quality": "observed",
+      "unit": "万 Token",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "单日 Token 用量的最高值，包含缓存。并列取最早一天",
+      "values": {
+        "n": 485.82,
+        "month": 9,
+        "day": 18,
+        "records": 945,
+        "total": 4858245
+      }
+    },
+    {
+      "id": "annual.month",
+      "group": "year.season",
+      "source": "annual",
+      "quality": "observed",
+      "unit": "% 的年用量",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "按自然月累计 Token，比较有记录月份，最后一月可能未满",
+      "values": {
+        "n": 13.1,
+        "month": 9,
+        "tokens": 10826946,
+        "records": 2106,
+        "days": 18,
+        "months": 12
+      }
+    },
+    {
+      "id": "annual.streak",
+      "group": "year.days",
+      "source": "annual",
+      "quality": "observed",
+      "unit": "天连签",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "仅按有正用量的连续自然日计算，不代表本人在线",
+      "values": {
+        "n": 6,
+        "days": 223
+      }
+    },
+    {
+      "id": "annual.output",
+      "group": "year.output",
+      "source": "annual",
+      "quality": "observed",
+      "unit": "输出 Token",
+      "scope": "CC Switch · 2026-01-06 至 2026-12-21 · 仅计正用量，含自动调用",
+      "basis": "用量中的输出 Token，可能包含推理，不能换算为用户读到的字数",
+      "values": {
+        "n": 5610150,
+        "input": 76794939,
+        "ratio": 13.7
+      }
+    }
+  ],
+  "annual": {
+    "ledger": "cc-switch",
+    "days": 223,
+    "records": 16029,
+    "tokens": 82405089,
+    "fresh": 3157713,
+    "read": 73412820,
+    "write": 224406,
+    "output": 5610150,
+    "unsplit": 0,
+    "quotedTokens": 82405089,
+    "modelRecords": 16029,
+    "first": "2026-01-06",
+    "last": "2026-12-21",
+    "span": 350,
+    "weekends": 37,
+    "streak": 6,
+    "estimatedCents": 27249,
+    "peak": {
+      "date": "2026-09-18",
+      "records": 945,
+      "tokens": 4858245
+    },
+    "months": [
+      {
+        "month": 1,
+        "days": 18,
+        "tokens": 6246315,
+        "records": 1215
+      },
+      {
+        "month": 2,
+        "days": 18,
+        "tokens": 6246315,
+        "records": 1215
+      },
+      {
+        "month": 3,
+        "days": 20,
+        "tokens": 6894081,
+        "records": 1341
+      },
+      {
+        "month": 4,
+        "days": 17,
+        "tokens": 6200046,
+        "records": 1206
+      },
+      {
+        "month": 5,
+        "days": 22,
+        "tokens": 7495578,
+        "records": 1458
+      },
+      {
+        "month": 6,
+        "days": 17,
+        "tokens": 5922432,
+        "records": 1152
+      },
+      {
+        "month": 7,
+        "days": 20,
+        "tokens": 7171695,
+        "records": 1395
+      },
+      {
+        "month": 8,
+        "days": 20,
+        "tokens": 7032888,
+        "records": 1368
+      },
+      {
+        "month": 9,
+        "days": 18,
+        "tokens": 10826946,
+        "records": 2106
+      },
+      {
+        "month": 10,
+        "days": 22,
+        "tokens": 7819461,
+        "records": 1521
+      },
+      {
+        "month": 11,
+        "days": 17,
+        "tokens": 5459742,
+        "records": 1062
+      },
+      {
+        "month": 12,
+        "days": 14,
+        "tokens": 5089590,
+        "records": 990
+      }
+    ],
+    "modelCount": 3,
+    "models": [
+      {
+        "name": "gpt-5-mini",
+        "tokens": 43589754,
+        "records": 8502,
+        "days": 175
+      },
+      {
+        "name": "claude-sonnet-4",
+        "tokens": 27617967,
+        "records": 5343,
+        "days": 223
+      },
+      {
+        "name": "gpt-4o",
+        "tokens": 11197368,
+        "records": 2184,
+        "days": 48
+      }
+    ],
+    "clients": [
+      {
+        "name": "codex",
+        "tokens": 54787122,
+        "records": 10686,
+        "days": 223
+      },
+      {
+        "name": "claude",
+        "tokens": 27617967,
+        "records": 5343,
+        "days": 223
+      }
+    ],
+    "alternatives": []
+  }
+}

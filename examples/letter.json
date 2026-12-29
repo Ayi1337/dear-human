@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "persona": {
+    "name": "赛博包工头",
+    "tagline": "派出 {n} 个 AI 助手。\n{grandchildren} 个是助手招的。",
+    "portrait": "foreman"
+  },
+  "stories": [
+    {
+      "id": "agents.children",
+      "title": "AI 也开始招人了",
+      "body": "{roots} 个主线程，派出 {n} 个 AI 助手。\n其中 {grandchildren} 个，还是助手招的。"
+    },
+    {
+      "id": "phrases.peek",
+      "title": "“看一下”",
+      "body": "人类说“看一下”。\n终端听成了“彻查一下”。"
+    },
+    {
+      "id": "annual.days",
+      "title": "AI 全年考勤表",
+      "body": "最长连签 {streak} 天，周末也亮了 {weekends} 格。\n全勤奖颁给键盘。"
+    },
+    {
+      "id": "scene.film",
+      "title": "改完看，看完改",
+      "body": "一轮看图 {views} 次，压缩了 {compactions} 次上下文。\n连上集回顾都要做上集回顾。"
+    },
+    {
+      "id": "annual.tokens",
+      "title": "这一年，用了多少 Token？",
+      "body": "输入里有 {cachePct}% 来自缓存。\n这台电脑最拿手的科目，复习。"
+    },
+    {
+      "id": "time.lateDays",
+      "title": "凌晨五点前的来客",
+      "body": "这些日子，凌晨五点前就有了输入记录。\n月亮也算是个熟面孔了。"
+    },
+    {
+      "id": "annual.model",
+      "title": "年度头号搭档",
+      "body": "{model} 以 {share}% 的记录占比登顶。\n这座奖杯有名字了。"
+    },
+    {
+      "id": "files.temporary",
+      "title": "有些文件活不过一轮",
+      "body": "这些文件在同一轮里建好又删掉。\n连那句“好了”都没等到。"
+    },
+    {
+      "id": "annual.estimate",
+      "title": "给 AI 算笔账",
+      "body": "打印机看完这笔账，\n默默续了一卷纸。"
+    },
+    {
+      "id": "retry.recover",
+      "title": "同一条命令，先红后绿",
+      "body": "报错，改文件，再跑。\n终端的绿灯，是最好的收尾。"
+    },
+    {
+      "id": "mix.thankTools",
+      "title": "“谢谢”是下班口令",
+      "body": "{cases} 轮短消息里提到了“谢谢”。\n工具箱一次都没打开。"
+    }
+  ],
+  "personaFact": "agents.children"
+}

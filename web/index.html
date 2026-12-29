@@ -1,0 +1,69 @@
+<!doctype html><html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title><!--TITLE--></title><!--META-->
+<link rel="icon" href="data:,"><style><!--CSS--></style><style id="fonts"><!--FONTS--></style>
+<script id="font-licenses" type="text/plain"><!--LICENSES--></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+<symbol id="mail" viewBox="0 0 32 24"><rect x="1.5" y="2" width="29" height="20" rx="2.4"/><path d="m2 3 14 10 14-10"/></symbol>
+<symbol id="save" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M5 8h14M5 16h14"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8"/></symbol>
+<symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+<symbol id="playIcon" viewBox="0 0 24 24"><path d="M6 4l13 8L6 20Z" fill="currentColor"/></symbol>
+<symbol id="endIcon" viewBox="0 0 24 24"><path d="M4 5l10 7-10 7Zm15 0v14"/></symbol>
+<symbol id="again" viewBox="0 0 24 24"><path d="m7 1-4 5 4 4M4 6h9a8 8 0 1 1-7.4 11"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-5m0-4v.2"/></symbol>
+</svg>
+<div id="book">
+  <header>
+    <button id="brand" aria-label="回到封面"><svg><use href="#mail"/></svg>Dear Human</button>
+    <button id="download"><svg><use href="#save"/></svg>保存图片</button>
+    <button id="sendpage" hidden>分享此页</button>
+    <button id="menu" class="circle" aria-label="目录和分享" aria-haspopup="dialog"><svg><use href="#bars"/></svg></button>
+  </header>
+  <main id="page" aria-label="AI 年报" aria-live="polite">
+    <div id="copy">
+      <h1 id="heading"></h1>
+      <div id="metric"><span id="num"></span><span id="unit"></span>
+        <svg viewBox="0 0 560 55" preserveAspectRatio="none" class="scratch" aria-hidden="true">
+          <path d="M9 46 Q300 -12 191 35 L157 49 Q457 -17 374 26 L337 46 Q474 13 549 29" />
+        </svg>
+      </div>
+      <p id="line"></p>
+      <div id="ticket" hidden></div>
+    </div>
+    <div class="hero"><img id="art" alt="" draggable="false"></div>
+    <div id="chart" aria-live="off" hidden></div>
+    <output id="readout" aria-live="polite" hidden></output>
+    <button id="action"></button>
+  </main>
+  <footer>
+    <div class="signature">
+      <b id="year"></b>
+      <div id="transport">
+        <button id="playClip" type="button" aria-label="暂停动效"><svg aria-hidden="true"><use href="#pauseIcon"/></svg><span>暂停</span></button>
+        <button id="settle" type="button" title="直接看结果" aria-label="直接看结果"><svg aria-hidden="true"><use href="#endIcon"/></svg></button>
+      </div>
+      <button id="flow" type="button" aria-pressed="false" title="自动播放整份年报">连播</button>
+    </div>
+    <nav id="track" aria-label="故事进度"></nav>
+    <div class="arrows"><button id="prev" class="circle" aria-label="上一页"><svg><use href="#right"/></svg></button>
+    <button id="next" class="circle" aria-label="下一页"><svg><use id="advance" href="#right"/></svg></button></div>
+  </footer>
+</div>
+<dialog id="dialog" aria-labelledby="caption">
+  <section><div class="heading"><h2 id="caption"></h2><button class="circle" id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div id="inside"></div></section>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script id="payload" type="application/json"><!--DATA--></script>
+<script><!--PLAYER--></script>
+</body></html>

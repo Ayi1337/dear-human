@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dear Human · 这台电脑的 AI 年报"
+  short_description: "把本机的 AI 使用记录写成第三人称故事，配上能单独分享的数据海报"
+  default_prompt: "用 $dear-human 制作这台电脑今年的 AI 年报，用第三人称讲有趣的小事，在本机打开并给我称号卡和最有趣的一页。"
