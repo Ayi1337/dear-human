@@ -65,7 +65,8 @@ button {
     box-shadow 0.15s,
     background-color 0.15s;
 }
-button:focus-visible {
+button:focus-visible,
+#repo:focus-visible {
   outline: 4px solid #5d33c9;
   outline-offset: 4px;
 }
@@ -96,6 +97,10 @@ header {
   padding: clamp(14px, 2.1svh, 36px) 4.4cqw 0;
   gap: 2.5cqw;
 }
+header > * {
+  flex: none;
+  white-space: nowrap;
+}
 #brand {
   font:
     italic 820 3.12cqw/1 "DH Sprint",
@@ -110,8 +115,16 @@ header {
   height: 1em;
   stroke-width: 2.3;
 }
-#download {
+#repo {
   margin-left: auto;
+  display: inline-flex;
+  gap: 0.36em;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+#repo,
+#download {
   font-size: 2.06cqw;
   letter-spacing: 0.025em;
 }
@@ -131,6 +144,7 @@ header {
     background: #fff6;
     transform: scale(1.04);
   }
+  #repo:hover,
   #download:hover {
     transform: translateY(-2px);
   }
@@ -475,13 +489,21 @@ dialog section {
   }
   header {
     padding: clamp(12px, 2.6svh, 32px) 4.5cqw 0;
-    gap: 4.5cqw;
+    gap: 3.4cqw;
   }
   #brand {
     font-size: 5.35cqw;
   }
+  #repo,
   #download {
     font-size: 3.85cqw;
+  }
+  #repo span {
+    display: none;
+  }
+  #repo svg {
+    width: 1.6em;
+    height: 1.6em;
   }
   #page {
     display: flex;
@@ -630,6 +652,7 @@ dialog section {
   #brand {
     font-size: 3.7svh;
   }
+  #repo,
   #download,
   #action {
     font-size: 3svh;
@@ -1289,15 +1312,18 @@ dialog.encore {
     max-width: 39cqw;
   }
 }
-@media (max-width: 500px) {
-  #sendpage {
-    font-size: 3.45cqw;
-  }
+@media (max-aspect-ratio: 11/10) {
   header:has(#sendpage:not([hidden])) {
     gap: 2.5cqw;
   }
+  header:has(#sendpage:not([hidden])) > :is(#repo, #download, #sendpage) {
+    font-size: 3.45cqw;
+  }
   header:has(#sendpage:not([hidden])) #brand {
-    font-size: 4.6cqw;
+    font-size: 4.5cqw;
+  }
+  header:has(#sendpage:not([hidden])) #download svg {
+    display: none;
   }
 }
 .day-step {

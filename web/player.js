@@ -311,7 +311,7 @@ function show(i) {
       advance();
     };
   } else if (i === last && bonus.length) {
-    action.innerHTML = "还有 " + bonus.length + ' 个彩蛋 <svg aria-hidden="true"><use href="#right"/></svg>';
+    action.innerHTML = "还有 " + bonus.length + ' 则加映 <svg aria-hidden="true"><use href="#right"/></svg>';
     action.onclick = () => encore(0);
   } else if (i === last) {
     action.innerHTML = '<svg aria-hidden="true"><use href="#save"/></svg>保存称号卡';
@@ -505,8 +505,7 @@ function receiptDetails(active = "totals", selectedMonth) {
 }
 function guide() {
   modal("Dear Human · 制作同款");
-  const phrase =
-    "https://github.com/Ayi1337/dear-human\n用这个仓库给我做一份今年的 AI 年报，可以在本机统计「看一下」「谢谢」这类短语。";
+  const phrase = $("repo").href + "\n用这个仓库给我做一份今年的 AI 年报，可以在本机统计「看一下」「谢谢」这类短语。";
   paragraph("把下面这段话发给能在你电脑上运行命令的 AI 助手，比如 Codex 或 Claude Code。");
   phrase.split("\n").forEach(paragraph);
   control(
@@ -523,6 +522,7 @@ function guide() {
     "option",
   );
   paragraph("支持 Codex、Claude Code、Cursor 等工具，也可读取 CC Switch 和 Magpie 账本。");
+  control("打开 GitHub 仓库", () => $("repo").click(), "option secondary");
   control("返回目录", menu, "option secondary");
 }
 function menu() {
