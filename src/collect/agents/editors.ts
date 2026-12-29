@@ -3,7 +3,18 @@ import { basename, dirname, join } from "node:path";
 import { stamp, text, uint, type Row } from "../io.js";
 import { Agent, fileSession, message, object, parse, Paths, rows, timeOf, usage } from "./base.js";
 
-const desktop = ["Code", "Code - Insiders", "VSCodium", "Cursor", "Windsurf", "Antigravity"];
+const desktop = [
+  "Code",
+  "Code - Insiders",
+  "VSCodium",
+  "Cursor",
+  "Windsurf",
+  "Antigravity",
+  "Trae",
+  "Trae CN",
+  "TRAE SOLO",
+  "TRAE SOLO CN",
+];
 function profiles(paths: Paths) {
   return [
     ...paths.appDirs.flatMap((dir) => desktop.map((app) => join(dir, app, "User"))),

@@ -539,6 +539,239 @@ test("Cline、Roo、Kilo 扩展既读 CLI 也读桌面工作区，忽略中间�
   noLeak(f);
 });
 
+test("Cline 装在 Trae 的各个版本里也能读到", async (t) => {
+  const h = temp(t);
+  const apps = ["Trae", "Trae CN", "TRAE SOLO", "TRAE SOLO CN"];
+  for (const [i, app] of apps.entries())
+    json(
+      h,
+      `Library/Application Support/${app}/User/globalStorage/saoudrizwan.claude-dev/tasks/t${i}/ui_messages.json`,
+      [
+        { ts: stamp, type: "say", say: "task", text: prompt },
+        {
+          ts: stamp + 1,
+          type: "say",
+          say: "api_req_started",
+          text: JSON.stringify({ tokensIn: 10, tokensOut: 5, model: "gpt-5" }),
+        },
+      ],
+    );
+  const f = await run(h);
+  const a = agent(f, "cline");
+  assert.deepEqual([a.sessions, a.userMessages, a.records, a.tokens], [4, 4, 4, 60]);
+  noLeak(f);
+});
+
+test("WorkBuddy 同一次响应只记一笔，缓存从输入里拆开，复制和迁移的会话不重复", async (t) => {
+  const h = temp(t);
+  const sid = "11111111-1111-4111-8111-111111111111";
+  const raw = {
+    prompt_tokens: 1000,
+    completion_tokens: 50,
+    total_tokens: 1050,
+    prompt_cache_hit_tokens: 600,
+    prompt_tokens_details: { cached_tokens: 0 },
+    credit: 3.5,
+  };
+  const reply = { model: "glm-5.2", messageId: "m1", rawUsage: raw };
+  const line = (id, at, type, x) => ({ id, timestamp: stamp + at, type, sessionId: sid, cwd: "/Users/a", ...x });
+  const rows = [
+    line("u", 0, "message", { role: "user", content: [{ type: "input_text", text: prompt }] }),
+    line("c1", 1, "function_call", { name: "Bash", callId: "k1", arguments: prompt, providerData: reply }),
+    line("c2", 2, "function_call", { name: "Read", callId: "k2", arguments: prompt, providerData: reply }),
+    line("r1", 3, "function_call_result", { callId: "k1", output: { type: "text", text: prompt } }),
+    line("a0", 4, "message", { role: "assistant", status: "in_progress", providerData: { ...reply, messageId: "m2" } }),
+    line("a", 5, "message", {
+      role: "assistant",
+      status: "completed",
+      content: [{ type: "output_text", text: prompt }],
+      providerData: {
+        model: "auto",
+        requestModelId: "deepseek-v4-pro",
+        messageId: "m2",
+        usage: { inputTokens: 20, outputTokens: 4, totalTokens: 24, cacheReadInputTokens: 5 },
+      },
+    }),
+  ];
+  log(h, `.workbuddy/projects/p/${sid}.jsonl`, rows);
+  // 升级后旧会话出现在两个目录，复制出来的会话只换了会话 ID，后面还接着聊了一句。
+  log(h, `.workbuddy-ai/projects/p/${sid}.jsonl`, rows);
+  log(h, ".workbuddy-ai/projects/p/copy.jsonl", [
+    ...rows.map((r) => ({ ...r, sessionId: "copy" })),
+    { ...rows[0], id: "u2", timestamp: stamp + 9, sessionId: "copy" },
+  ]);
+  log(h, `.workbuddy-ai/projects/p/${sid}/subagents/agent-1.jsonl`, [
+    { ...rows[0], id: "s1" },
+    { ...rows[1], id: "s2", callId: "k3", providerData: { ...reply, messageId: "m3" } },
+  ]);
+  log(h, `.workbuddy-ai/projects/p/${sid}/tool-results/x.jsonl`, [{ ...rows[0], id: "x" }]);
+  const f = await run(h);
+  const a = agent(f, "workbuddy");
+  assert.deepEqual([a.sessions, a.userMessages, a.assistantMessages, a.toolCalls, a.records], [2, 2, 1, 3, 3]);
+  assert.deepEqual(parts(a.daily.find((r) => r.model === "glm-5.2")), [800, 1200, 0, 100, 0, 2100]);
+  assert.deepEqual(parts(a.daily.find((r) => r.model === "deepseek-v4-pro")), [15, 5, 0, 4, 0, 24]);
+  assert.equal(f.annual.clients[0].name, "workbuddy");
+  assert.equal(agentSummary(f)[0].name, "WorkBuddy");
+  noLeak(f);
+});
+
+test("WorkBuddy 的系统提醒、后台通知和压缩摘要不算机主发的消息", async (t) => {
+  const h = temp(t);
+  const say = (text, providerData, type = "input_text") => ({ content: [{ type, text }], providerData });
+  const rows = [
+    say("<system-reminder>今天的日期</system-reminder>\n帮我看一下"),
+    { content: "继续" },
+    say(undefined, undefined, "input_image"),
+    say("<system-reminder>今天的日期</system-reminder>"),
+    say("<system-reminder>没有写完的提醒"),
+    say("<task-notification>跑完了</task-notification>"),
+    say("<teammate-message>交给你了</teammate-message>"),
+    say("<local-command-stdout>ok</local-command-stdout>"),
+    say("总结一下前文", { isCompactInternal: true }),
+    say("前文摘要", { isSummary: true }),
+    say("内部消息", { isMeta: true }),
+    say("内部消息", { skipRun: true }),
+    say("压缩", { agent: "compact" }),
+    say("后台任务", { backgroundTaskNotification: true }),
+  ];
+  log(
+    h,
+    ".workbuddy/projects/p/s.jsonl",
+    rows.map((r, i) => ({ id: "u" + i, timestamp: stamp + i, type: "message", role: "user", ...r })),
+  );
+  const a = agent(await run(h), "workbuddy");
+  assert.deepEqual([a.status, a.sessions, a.userMessages], ["activity", 1, 3]);
+});
+
+const thread = (n) => "019fcf70-1111-7000-8000-00000000000" + n;
+const rollout = (n, tail = "") => `rollout-2026-09-12T18-02-03-${thread(n)}${tail}.jsonl`;
+const row = (type, payload, at = 0) => ({ timestamp: new Date(stamp + at).toISOString(), type, payload });
+const event = (type, payload, at) => row("event_msg", { type, ...payload }, at);
+const spent = (n) => ({
+  input_tokens: n,
+  cached_input_tokens: n / 2,
+  output_tokens: n / 10,
+  total_tokens: n + n / 10,
+});
+
+test("Trae CLI 从 history_mutation 读工具调用，运行时注入的内容不算机主发的消息", async (t) => {
+  const h = temp(t);
+  const injected = { type: "message", role: "user", content: [{ type: "input_text", text: prompt }] };
+  const call = (id) => ({ type: "custom_tool_call", name: "exec", call_id: id, input: `{"cmd":"${prompt}"}` });
+  const rows = [
+    row("session_meta", { id: thread(1), cwd: "/Users/a", originator: "codex-tui", model_provider: "trae" }),
+    // 回合开始前的注入不能另起一个回合。
+    row("response_item", injected),
+    event("task_started", { turn_id: "t1" }),
+    row("turn_context", { turn_id: "t1", model: "gpt-5-codex" }),
+    row("response_item", injected),
+    event("user_message", { message: prompt }),
+    row("history_mutation", {
+      operation: "append",
+      items: [
+        // 整行很长，而且以推理开头，也不能跳过。
+        { type: "reasoning", encrypted_content: "x".repeat(2000) },
+        injected,
+        call("c1"),
+        { type: "custom_tool_call_output", call_id: "c1", output: [{ type: "input_text", text: prompt }] },
+        { type: "function_call", name: "exec_command", call_id: "c2", arguments: '{"cmd":"ls"}' },
+      ],
+    }),
+    // 同一次调用在两种记录里各出现一次。
+    row("response_item", { type: "function_call", name: "exec_command", call_id: "c2", arguments: '{"cmd":"ls"}' }),
+    row("token_usage_record", { response_id: "r1", usage: spent(100) }),
+    event("task_complete", { turn_id: "t1" }, 1000),
+    // 只有注入、没有机主消息的回合照常记用量。
+    event("task_started", { turn_id: "t2" }, 2000),
+    row("turn_context", { turn_id: "t2", model: "gpt-5-codex" }, 2000),
+    row("response_item", injected, 2000),
+    row("token_usage_record", { response_id: "r2", usage: spent(10) }, 2000),
+    event("task_complete", { turn_id: "t2" }, 3000),
+    // 0.201.4 起改用 item_completed 记机主的消息。
+    event("task_started", { turn_id: "t3" }, 4000),
+    event(
+      "item_completed",
+      { item: { id: "i", type: "UserMessage", content: [{ type: "text", text: prompt }] } },
+      4000,
+    ),
+    event("task_complete", { turn_id: "t3" }, 5000),
+  ];
+  log(h, ".trae/cli/sessions/2026/09/12/" + rollout(1), rows);
+  // 归档副本、附件目录里的同名文件。
+  log(h, ".trae/cli/archived_sessions/" + rollout(1), rows);
+  log(h, ".trae/cli/sessions/2026/09/12/rollout-blobs/" + rollout(9), [
+    row("session_meta", { id: thread(9) }),
+    row("turn_context", { turn_id: "t9" }),
+    row("token_usage_record", { response_id: "r9", usage: spent(1000) }),
+  ]);
+  const f = await run(h);
+  const a = agent(f, "trae");
+  assert.deepEqual([a.sessions, a.userMessages, a.toolCalls, a.completedTurns, a.records], [1, 2, 2, 2, 2]);
+  assert.deepEqual(parts(a.daily[0]), [55, 55, 0, 11, 0, 121]);
+  assert.equal(a.daily[0].model, "gpt-5-codex");
+  assert.equal(f.annual.clients[0].name, "trae");
+  assert.equal(agentSummary(f)[0].name, "Trae CLI");
+  // Codex 专属的统计不能混进 Trae CLI 的回合。
+  assert.equal(agent(f, "codex"), undefined);
+  assert.equal(f.overview.codex.completed, 0);
+  noLeak(f);
+});
+
+test("Trae CLI 续写文件归到原会话，累计用量不重复算，子助手的消息不算机主发的", async (t) => {
+  const h = temp(t),
+    dir = ".trae/cli/sessions/2026/09/12/";
+  const turn = (id, at, total, last) => [
+    event("task_started", { turn_id: id }, at),
+    row("turn_context", { turn_id: id, model: "gpt-5" }, at),
+    event("user_message", { message: prompt }, at),
+    event("token_count", { info: { total_token_usage: spent(total), last_token_usage: spent(last) } }, at + 1),
+    event("task_complete", { turn_id: id }, at + 2),
+  ];
+  log(h, dir + rollout(1), [
+    row("session_meta", { id: thread(1) }),
+    ...turn("t1", 0, 100, 100),
+    ...turn("t2", 10, 300, 200),
+  ]);
+  log(h, dir + rollout(1, "_" + thread(7)), [
+    row("session_meta", { id: thread(7), session_id: thread(1) }, 20),
+    ...turn("t3", 20, 340, 40),
+    ...turn("t4", 30, 440, 100),
+  ]);
+  log(h, dir + rollout(2), [
+    row("session_meta", { id: thread(2), source: { subagent: { thread_spawn: { parent_thread_id: thread(1) } } } }),
+    ...turn("t5", 5, 20, 20),
+  ]);
+  // Codex 那边有同名会话，两边各记各的。
+  log(h, ".codex/sessions/2026/09/12/" + rollout(1), raw(thread(1)));
+  const f = await run(h);
+  const a = agent(f, "trae");
+  assert.deepEqual([a.sessions, a.userMessages, a.completedTurns], [2, 4, 4]);
+  // 续写文件的首份累计值只当基准。100 + 200 + 100，加上子助手的 20。
+  assert.equal(a.tokens, 462);
+  assert.equal(agent(f, "codex").tokens, 110);
+  assert.equal(f.overview.codex.completed, 1);
+  noLeak(f);
+});
+
+test("Trae CLI 单独选用时也走缓存，结果和直接读一致", async (t) => {
+  const h = temp(t),
+    cache = join(h, "cache.sqlite");
+  log(h, ".trae/cli/sessions/2026/09/12/" + rollout(1), raw(thread(1)));
+  log(h, ".codex/sessions/2026/09/12/" + rollout(2), raw(thread(2), "t", prompt, "r2"));
+  const plain = await run(h, { sources: ["trae"] });
+  const notes = [];
+  for (const progress of [undefined, (s) => notes.push(s)]) {
+    const f = await run(h, { sources: ["trae"], cache, progress });
+    assert.deepEqual(f.agents, plain.agents);
+  }
+  assert.equal(notes.at(-1), "复用 1 份文件摘要");
+  assert.deepEqual(
+    plain.agents.map((a) => [a.source, a.tokens]),
+    [["trae", 110]],
+  );
+  assert.ok(!readFileSync(cache).includes(prompt));
+});
+
 test("T3 只补缺失会话，归档、跨路径、Claude 消息 ID、Codex 响应 ID 嵌套去重", async (t) => {
   const h = temp(t);
   log(h, ".codex/archived_sessions/rollout-old.jsonl", raw("one", "a", prompt, "r1"));

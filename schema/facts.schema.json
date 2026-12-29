@@ -25,7 +25,7 @@
       "type": "boolean"
     },
     "coverage": {
-      "maxItems": 25,
+      "maxItems": 27,
       "type": "array",
       "items": {
         "type": "object",
@@ -55,6 +55,8 @@
               "zcode",
               "cline",
               "roo",
+              "workbuddy",
+              "trae",
               "cc-switch",
               "magpie",
               "t3"
@@ -144,7 +146,7 @@
       }
     },
     "agents": {
-      "maxItems": 22,
+      "maxItems": 24,
       "type": "array",
       "items": {
         "type": "object",
@@ -173,7 +175,9 @@
               "deepseek",
               "zcode",
               "cline",
-              "roo"
+              "roo",
+              "workbuddy",
+              "trae"
             ]
           },
           "status": {
@@ -2089,6 +2093,8 @@
               "zcode",
               "cline",
               "roo",
+              "workbuddy",
+              "trae",
               "cc-switch",
               "magpie",
               "t3",

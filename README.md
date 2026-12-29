@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  读取 Codex、Claude Code、Cursor 等 22 款工具留在你电脑里的日志，做成一份中文年报。<br>
+  读取 Codex、Claude Code、Cursor 等 24 款工具留在你电脑里的日志，做成一份中文年报。<br>
   <a href="#english">English</a>
 </p>
 
@@ -89,7 +89,7 @@ https://github.com/Ayi1337/dear-human
 
 ## 支持的工具
 
-Codex、Claude Code、Cursor、GitHub Copilot、Cline、Roo Code、Kilo Code、Antigravity、Grok Build、DeepSeek Harness、Gemini CLI、Qwen Code、Kimi Code、Pi、OpenClaw、Factory Droid、Amp、Codebuff、OpenCode、Goose、Hermes、ZCode。
+Codex、Claude Code、Cursor、GitHub Copilot、Cline、Roo Code、Kilo Code、Antigravity、Grok Build、DeepSeek Harness、Gemini CLI、Qwen Code、Kimi Code、Pi、OpenClaw、Factory Droid、Amp、Codebuff、OpenCode、Goose、Hermes、ZCode、WorkBuddy、Trae CLI。
 
 另外会读 CC Switch 和 Magpie 的用量账本，并用 T3 Code 的缓存补回缺失的记录。能不能统计 Token 和费用，要看工具在本机留下了什么，详见[数据来源](docs/guide.md#数据来源)。
 
@@ -132,7 +132,7 @@ node dist/cli.js export --dir "报告目录" --page web --hide-cost
 
 ## English
 
-**Dear Human** reads the logs that Codex, Claude Code, Cursor and 19 other coding tools leave on your computer and turns them into a year in review. The report itself is in Chinese.
+**Dear Human** reads the logs that Codex, Claude Code, Cursor and 21 other coding tools leave on your computer and turns them into a year in review. The report itself is in Chinese.
 
 In the built-in demo, someone types “看一下” ("take a look") and Codex runs 46 commands. Three conversations end up with 18 sub-assistants, two of them hired by other assistants, so the human is named 赛博包工头, *Cyber Foreman*.
 

@@ -113,6 +113,8 @@ node dist/cli.js skill install --target ~/.claude/skills
 | Goose | `goose` | `~/.local/share/goose`、系统的应用数据目录 |
 | Hermes | `hermes` | `~/.hermes` |
 | ZCode | `zcode` | `~/.zcode` |
+| WorkBuddy | `workbuddy` | `~/.workbuddy`、`~/.workbuddy-ai` |
+| Trae CLI | `trae` | `~/.trae/cli` |
 | CC Switch | `cc-switch` | `~/.cc-switch` |
 | Magpie | `magpie` | `~/.config/magpie` |
 | T3 Code | `t3` | `~/.t3` |

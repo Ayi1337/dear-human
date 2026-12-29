@@ -21,6 +21,8 @@ export const clients = {
   zcode: "ZCode",
   cline: "Cline",
   roo: "Roo Code",
+  workbuddy: "WorkBuddy",
+  trae: "Trae CLI",
 } as const;
 export type Client = keyof typeof clients;
 export const clientIds = Object.keys(clients) as Client[];

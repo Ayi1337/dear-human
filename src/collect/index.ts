@@ -19,7 +19,7 @@ import { clientIds, type Client } from "./agents/catalog.js";
 import { agy, grok, deepseek } from "./agents/trajectories.js";
 import { databases } from "./agents/databases.js";
 import { opencode } from "./agents/opencode.js";
-import { gemini, kimi, pi, threads } from "./agents/chats.js";
+import { gemini, kimi, pi, threads, workbuddy } from "./agents/chats.js";
 import { tasks, vscode } from "./agents/editors.js";
 import { cursor } from "./agents/cursor.js";
 import { cli } from "./agents/cli.js";
@@ -51,7 +51,7 @@ export async function collect(o: Options) {
   const native = new Ledger("native"),
     gateway = new Ledger("magpie"),
     history = new Ledger("cc-switch");
-  const cache = new Cache(enabled.has("codex") ? o.cache : undefined, o.progress);
+  const cache = new Cache(enabled.has("codex") || enabled.has("trae") ? o.cache : undefined, o.progress);
   const start = (source: Source) => {
     o.progress?.("正在分析 " + source);
     const s = new Stats(source);
@@ -144,6 +144,14 @@ export async function collect(o: Options) {
         case "opencode":
           await opencode(a, paths);
           break;
+        case "workbuddy":
+          await workbuddy(a, paths);
+          break;
+        case "trae": {
+          const root = join(paths.root("TRAE_HOME", ".trae"), "cli");
+          await codex(root, period, cache, false, a.stats, a, new Activity(period));
+          break;
+        }
         case "goose":
         case "hermes":
         case "zcode":

@@ -18,6 +18,8 @@ import {
 import { Steps, plus, usage, type Life, type Turn, type Usage } from "./turn.js";
 import { modelKey } from "./ledger.js";
 import type { Agent } from "./agents/base.js";
+import { clientName } from "./agents/catalog.js";
+import { traeRows } from "./agents/trae.js";
 import type { Activity, Reading } from "../yearbook/activity.js";
 
 type Thread = { id: string; direct: boolean; dir?: string; created: number; parent?: string };
@@ -148,7 +150,13 @@ function exitCode(output: unknown): number | undefined {
   return typeof code === "number" ? code : undefined;
 }
 
-async function parseRollout(path: string, phrases: boolean, projected: Set<string>, stats: Stats): Promise<Rollout> {
+async function parseRollout(
+  path: string,
+  phrases: boolean,
+  projected: Set<string>,
+  stats: Stats,
+  trae: boolean,
+): Promise<Rollout> {
   const out: Rollout = { turns: [], charges: [], legacy: [], readings: [] };
   let thread = hash(basename(path).replace(/\.jsonl(\.zst)?$/, "")),
     dir: string | undefined;
@@ -399,8 +407,11 @@ async function parseRollout(path: string, phrases: boolean, projected: Set<strin
       basic.push({ i: current, x: { type: "webSearch" } });
     }
   }
-  await jsonLines(path, stats, onRow, (head, n) => {
+  const adapt = trae ? traeRows(path) : undefined;
+  const read = adapt ? (r: Row) => adapt(r).forEach(onRow) : onRow;
+  await jsonLines(path, stats, read, (head, n) => {
     if (n < 1024) return true;
+    if (trae && /"type"\s*:\s*"history_mutation"/.test(head)) return !skip;
     if (
       /"type"\s*:\s*"(?:session_meta|turn_context|token_usage_record|token_count|task_started|task_complete|turn_aborted)"/.test(
         head,
@@ -416,6 +427,7 @@ async function parseRollout(path: string, phrases: boolean, projected: Set<strin
   return out;
 }
 
+// Trae CLI 的日志也走这里，由 client 区分。它的数据库结构没有核实过，只读会话日志。
 export async function codex(
   root: string,
   period: Period,
@@ -429,7 +441,9 @@ export async function codex(
     parents = new Map<string, string>(),
     life = new Map<string, Life>();
   const pins = new Map<string, Turn>();
-  readDB(latest(root, "state", stats), stats, (db) => {
+  const trae = client.source === "trae";
+  const database = (name: string) => (trae ? undefined : latest(root, name, stats));
+  readDB(database("state"), stats, (db) => {
     const q = select(db, "threads", ["id", "source", "cwd", "created_at"]);
     if (!q) {
       stats.issue("unsupportedSchema");
@@ -445,11 +459,12 @@ export async function codex(
       if (parent && child && parent !== child) parents.set(child, parent);
     }
   });
-  readDB(latest(root, "thread_history", stats), stats, (db) =>
+  readDB(database("thread_history"), stats, (db) =>
     projections(db, meta, life, pins, phrases, period, stats, activity),
   );
+  // Trae CLI 在日期目录下还有附件目录，里面的同名文件不是会话。
   const paths = ["sessions", "archived_sessions"].flatMap((k) =>
-    find(join(root, k), 4, /^rollout-.+\.jsonl(?:\.(?:zstd?|gz))?$/, stats),
+    find(join(root, k), trae ? 3 : 4, /^rollout-.+\.jsonl(?:\.(?:zstd?|gz))?$/, stats),
   );
   // 历史数据库可能只覆盖一部分回合，其余回合的输入从日志里补。
   const recorded = new Set(activity.user.map((t) => t.key));
@@ -472,8 +487,8 @@ export async function codex(
       // 投影覆盖范围变化后，旧缓存中的缺失回合需要重新解析。
       const fileMatch = basename(path).match(/([a-f\d-]{36})\.jsonl(?:\.zst)?$/i);
       const version = fileMatch ? hash((byThread.get(hash(fileMatch[1])) ?? []).sort().join()) : fallback;
-      const raw = await cache.file(path, "co10-" + Number(phrases) + version, stats, (s) =>
-        parseRollout(path, phrases, projection, s),
+      const raw = await cache.file(path, (trae ? "tr1-" : "co10-") + Number(phrases) + version, stats, (s) =>
+        parseRollout(path, phrases, projection, s, trae),
       );
       if (!raw) continue;
       client.files.add(basename(path).replace(/\.(?:zstd?|gz)$/, ""));
@@ -526,7 +541,7 @@ export async function codex(
   await Promise.all([processFile(), processFile()]);
   const bill = (c: Charge) =>
     client.ledger.add({
-      client: "codex",
+      client: clientName(client.source),
       day: period.day(c.time),
       time: c.time,
       model: c.model,

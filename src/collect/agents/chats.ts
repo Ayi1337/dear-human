@@ -1,5 +1,5 @@
 import { basename, dirname, join, sep } from "node:path";
-import { stamp, text, type Row } from "../io.js";
+import { stamp, text, uint, type Row } from "../io.js";
 import {
   Agent,
   fileSession,
@@ -124,6 +124,94 @@ export async function kimi(a: Agent, paths: Paths) {
     });
     for (const row of turns.length ? turns : fallback) a.record(row);
   }
+}
+
+// 系统提醒、后台通知、压缩摘要和其他助手的来信也记成 user，不算机主发的。
+const flags = [
+  "isMeta",
+  "skipRun",
+  "isSummary",
+  "isCompacted",
+  "isCompactInternal",
+  "turnAborted",
+  "teammateMessage",
+  "backgroundTaskNotification",
+];
+const generated =
+  /^<(?:local-command-(?:stdout|stderr|caveat)|task-notification|teammate-message|cb_summary|conversation_history_summary)\b/i;
+function written(r: Row, p: Row) {
+  if (p.agent === "compact" || flags.some((k) => p[k])) return false;
+  const blocks = typeof r.content === "string" ? [{ text: r.content }] : rows(r.content);
+  const s = blocks
+    .map((b) => text(b.text))
+    .join("\n")
+    .replace(/<system-reminder\b[\s\S]*?(?:<\/system-reminder>|$)/gi, "")
+    .trim();
+  return s ? !generated.test(s) : blocks.some((b) => text(b.type).includes("image"));
+}
+
+export async function workbuddy(a: Agent, paths: Paths) {
+  const owner = new Map<string, string>();
+  const samples = new Map<string, Sample & { size: number }>();
+  // 上游会同时写几个缓存字段，有的一直是 0，取最大的那个。
+  const most = (...values: unknown[]) => Math.max(...values.map(uint));
+  function tokens(u: unknown) {
+    if (!object(u)) return;
+    const d = u.prompt_tokens_details ?? {};
+    return usage(a, {
+      ...u,
+      cacheRead: most(u.cacheReadInputTokens, u.cache_read_input_tokens, u.prompt_cache_hit_tokens, d.cached_tokens),
+      cacheWrite: most(
+        u.cacheCreationInputTokens,
+        u.cache_creation_input_tokens,
+        u.prompt_cache_write_tokens,
+        d.cached_creation_tokens,
+        d.cache_write_tokens,
+      ),
+    });
+  }
+  // 5.5 起改用 .workbuddy-ai，升级前的会话可能还留在旧目录。
+  for (const root of [".workbuddy", ".workbuddy-ai"].map((dir) => join(paths.home, dir, "projects"))) {
+    for (const path of a.paths([root], 5, /\.jsonl$/)) {
+      const at = path.slice(root.length + 1).split(sep);
+      const child = at.length > 3 && at[2] === "subagents";
+      if (at.length !== 2 && !child) continue;
+      await a.lines(path, (r, i) => {
+        const user = r.type === "message" && r.role === "user",
+          tool = r.type === "function_call";
+        if (!user && !tool && !(r.type === "message" && r.role === "assistant")) return;
+        if (!user && text(r.status) && r.status !== "completed") return;
+        const time = stamp(r.timestamp);
+        if (time && !a.period.has(time)) return;
+        // 复制出来的会话换了会话 ID，但每行的 ID 和时间不变，只认先读到的那份。
+        if (time && text(r.id)) {
+          const line = time + "\0" + r.id;
+          if ((owner.get(line) ?? path) !== path) return;
+          owner.set(line, path);
+        }
+        const p = object(r.providerData) ? r.providerData : {};
+        const session = child ? at[1] : text(r.sessionId) || fileSession(path);
+        const id = text(r.id) || fileSession(path) + ":" + i;
+        if (user) {
+          if (!child && written(r, p)) a.record({ session, time, id: "user:" + id, user: 1 });
+          return;
+        }
+        if (tool) a.record({ session, time, id: "tool:" + (text(r.callId) || id), tools: 1 });
+        else a.record({ session, time, id: "msg:" + id, assistant: 1 });
+        const u = tokens(p.rawUsage) ?? tokens(p.usage) ?? tokens(r.message?.usage);
+        if (!u) return;
+        // 一次响应拆成几行时，每行都带着同一份用量。
+        const response = text(p.messageId) || id;
+        const key = session + "\0" + response;
+        const size = u.fresh + u.read + u.write + u.output + (u.unsplit ?? 0);
+        const old = samples.get(key);
+        if (old && old.size >= size) return;
+        const model = [p.model, p.requestModelId, r.message?.model].map(text).find((m) => m && !/^auto$/i.test(m));
+        samples.set(key, { session, time: old?.time ?? time, id: "usage:" + response, model, usage: u, size });
+      });
+    }
+  }
+  for (const { size: _, ...sample } of samples.values()) a.record(sample);
 }
 
 export function threads(a: Agent, paths: Paths) {
