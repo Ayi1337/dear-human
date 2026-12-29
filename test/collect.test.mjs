@@ -240,6 +240,84 @@ test("Claude 流式分块、工具去重、压缩及 CC Switch 归档补日", as
   assert.ok(!JSON.stringify(f).includes("CANARY"));
 });
 
+test("Claude 的命令输出、压缩摘要和中断提示不算机主发的消息", async (t) => {
+  const h = temp(t);
+  const say = (content, extra) => ({
+    type: "user",
+    sessionId: "s",
+    timestamp: date,
+    message: { role: "user", content },
+    ...extra,
+  });
+  const text = (s) => [{ type: "text", text: s }];
+  log(h, ".claude/projects/f/a.jsonl", [
+    say("帮我看一下"),
+    say([{ type: "image" }, ...text("看这张图")]),
+    say("<command-name>/review</command-name>"),
+    say("接着上次的对话继续", { isCompactSummary: true }),
+    say("<local-command-stdout>ok</local-command-stdout>"),
+    say(text("<local-command-caveat>说明</local-command-caveat>")),
+    say(text("[Request interrupted by user]")),
+    say([{ type: "tool_result", tool_use_id: "x" }]),
+  ]);
+  const f = await run(h, { sources: ["claude"] });
+  assert.equal(f.agents[0].userMessages, 3);
+});
+
+test("Codex 旧日志从文字输出里读退出码，长输出也不漏", async (t) => {
+  const h = temp(t);
+  const at = (type, payload) => ({ timestamp: date, type, payload });
+  const long = "x".repeat(3000);
+  const outputs = [
+    "Exit code: 1\nWall time: 0.1 seconds\nOutput:\n" + long,
+    "Chunk ID: 1\nWall time: 0.1 seconds\nProcess exited with code 2\nOutput:\nno",
+    JSON.stringify({ output: long, metadata: { exit_code: 1, duration_seconds: 0.1 } }),
+    { metadata: { exit_code: 1 } },
+    "Exit code: 0\nWall time: 0.1 seconds\nOutput:\nExit code: 9",
+  ];
+  const calls = outputs.flatMap((output, i) => [
+    at("response_item", {
+      type: "function_call",
+      name: "shell_command",
+      call_id: "c" + i,
+      arguments: JSON.stringify({ command: "npm test" }),
+    }),
+    at("response_item", { type: "function_call_output", call_id: "c" + i, output }),
+  ]);
+  log(h, ".codex/sessions/rollout-old.jsonl", [
+    at("session_meta", { id: "a", source: "cli", cwd: "/projects/CANARY" }),
+    at("event_msg", { type: "task_started", turn_id: "t", started_at: period }),
+    at("event_msg", { type: "user_message", message: "跑一下测试" }),
+    ...calls,
+    at("event_msg", { type: "task_complete", turn_id: "t", duration_ms: 60000, completed_at: period + 60 }),
+  ]);
+  const f = await run(h);
+  assert.equal(get(f, "retry.maxRun").n, 4);
+  assert.equal(get(f, "scene.red").n, 4);
+  assert.ok(!JSON.stringify(f).includes("CANARY"));
+});
+
+test("历史数据库只有一部分对话时，其余对话的输入从日志里补", async (t) => {
+  const h = temp(t);
+  log(h, ".codex/sessions/rollout-a.jsonl", raw("a", "t", "一", "ra"));
+  log(h, ".codex/sessions/rollout-b.jsonl", raw("b", "t", "二", "rb"));
+  sqlite(h, ".codex/state_1.sqlite", (db) =>
+    db.exec("CREATE TABLE threads(id,source); INSERT INTO threads VALUES('a','cli')"),
+  );
+  sqlite(h, ".codex/thread_history_1.sqlite", (db) => {
+    db.exec(
+      `CREATE TABLE thread_turns(thread_id,turn_id,status,completed_at); INSERT INTO thread_turns VALUES('a','t','completed',${period + 60});
+      CREATE TABLE thread_items(thread_id,turn_id,rollout_ordinal,item_type,item_json,created_at_ms)`,
+    );
+    db.prepare("INSERT INTO thread_items VALUES('a','t',1,'userMessage',?,?)").run(
+      JSON.stringify({ content: [{ type: "text", text: "一" }] }),
+      period * 1000,
+    );
+  });
+  const f = await run(h);
+  assert.equal(f.agents.find((a) => a.source === "codex").userMessages, 2);
+});
+
 test("Magpie 轮转、重试、来源过滤、去重和未完成路由", async (t) => {
   const h = temp(t),
     q = {

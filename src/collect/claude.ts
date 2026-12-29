@@ -11,6 +11,18 @@ type Tool = { time: number; who: string; name: string; path?: string; agent?: st
 type Token = { day: string; time: number; input: number; output: number; read: number; write: number; model?: string };
 const toolNames = new Set(["Edit", "Read", "Write", "Bash", "Agent", "AskUserQuestion"]);
 
+// 命令输出、压缩摘要等由程序写入，不算机主发的消息。
+const generated =
+  /^\s*(?:<(?:local-command-(?:stdout|stderr|caveat)|bash-(?:stdout|stderr)|task-notification|system-reminder)\b|\[Request interrupted by user)/;
+const typed = (s: unknown) => !!text(s).trim() && !generated.test(text(s));
+function written(content: unknown) {
+  if (!Array.isArray(content)) return typed(content);
+  return (
+    !content.some((p: Row) => p?.type === "tool_result") &&
+    content.some((p: Row) => p?.type === "image" || (p?.type === "text" && typed(p.text)))
+  );
+}
+
 export async function claude(
   roots: string[],
   period: Period,
@@ -102,12 +114,10 @@ export async function claude(
       x.type === "user" &&
       !agent &&
       !x.isMeta &&
+      !x.isCompactSummary &&
       !x.isSidechain &&
       !x.toolUseResult &&
-      (text(m.content) ||
-        (Array.isArray(m.content) &&
-          m.content.some((p: Row) => p?.type === "text" || p?.type === "image") &&
-          !m.content.some((p: Row) => p?.type === "tool_result")))
+      written(m.content)
     ) {
       userDays.add(day);
       client.observe({ time, session: sess, user: 1 });

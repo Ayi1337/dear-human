@@ -89,6 +89,7 @@ export function example() {
     peak: { date: "2026-07-01", images: 7, monthImages: 7, burst: 7, commands: 2, views: 0 },
     mcp: 90,
     servers: 5,
+    topCalls: 81,
     pairs: 7,
   });
   const yearbook = {

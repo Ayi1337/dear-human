@@ -1603,6 +1603,11 @@
               "minimum": 0,
               "maximum": 9007199254740991
             },
+            "topCalls": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
             "pairs": {
               "type": "integer",
               "minimum": 0,
@@ -1690,6 +1695,7 @@
             "opaque",
             "mcp",
             "servers",
+            "topCalls",
             "pairs",
             "top",
             "claudeReads"

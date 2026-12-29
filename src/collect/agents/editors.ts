@@ -106,6 +106,8 @@ export async function vscode(a: Agent, paths: Paths) {
     for (const path of a.paths(folders, 0, /\.jsonl?$/)) {
       const session = fileSession(path);
       const samples = new Map<number, Row>();
+      // 请求总数包含其他助手的请求，序号要按它来算。
+      let total = 0;
       function append(r: Row, index: number) {
         const agent = text(r.agent?.extensionId?.value ?? r.agent?.extensionId);
         if (agent && !/^github\.copilot(?:-chat)?$/i.test(agent)) return;
@@ -132,11 +134,15 @@ export async function vscode(a: Agent, paths: Paths) {
       }
       function apply(r: Row) {
         if (r.kind === 0 || Array.isArray(r.requests)) {
-          rows(r.v?.requests ?? r.requests).forEach(append);
+          const list = rows(r.v?.requests ?? r.requests);
+          list.forEach(append);
+          total = list.length;
         } else if (Array.isArray(r.k) && r.k[0] === "requests") {
           if (r.k.length === 1) {
-            const start = r.kind === 2 ? (Number.isInteger(r.i) ? r.i : samples.size) : 0;
-            rows(r.v).forEach((request, i) => append(request, start + i));
+            const start = r.kind === 2 ? (Number.isInteger(r.i) ? r.i : total) : 0;
+            const list = rows(r.v);
+            list.forEach((request, i) => append(request, start + i));
+            total = start + list.length;
             return;
           }
           const i = r.k[1],
@@ -144,6 +150,7 @@ export async function vscode(a: Agent, paths: Paths) {
           if (!Number.isInteger(i)) return;
           if (r.k.length === 2 && object(v)) {
             append(v, i);
+            total = Math.max(total, i + 1);
             return;
           }
           const sample = samples.get(i);

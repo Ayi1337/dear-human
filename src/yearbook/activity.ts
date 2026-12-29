@@ -146,8 +146,12 @@ export class Activity {
       rows.set(index, r);
     }
     const mcp = this.mcp.filter((t) => ids.has(t.key)),
-      services = new Map<string, number>();
-    for (const t of mcp) if (t.name) counter(services, t.name);
+      services = new Map<string, number>(),
+      servers = new Map<string, number>();
+    for (const t of mcp) {
+      if (t.name) counter(services, t.name);
+      if (t.server) counter(servers, t.server);
+    }
     const gen = completed.filter((t) => t.images > 0),
       peak = maxBy(gen, (t) => t.images);
     const pics = this.images.filter((p) => ids.has(p.key));
@@ -177,7 +181,11 @@ export class Activity {
       transparent: count(pics, (p) => p.alpha === true),
       opaque: count(pics, (p) => p.alpha === false),
       mcp: sum((t) => t.mcp),
-      servers: unique(mcp.map((t) => t.server)),
+      servers: servers.size,
+      topCalls: [...servers.values()]
+        .sort((a, b) => b - a)
+        .slice(0, 3)
+        .reduce((a, b) => a + b, 0),
       pairs: unique(mcp.filter((t) => t.pair).map((t) => t.pair)),
       top: [...services]
         .sort(([, a], [, b]) => b - a)

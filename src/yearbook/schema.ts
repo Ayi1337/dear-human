@@ -112,6 +112,7 @@ const media = z.strictObject({
     .optional(),
   mcp: n,
   servers: n,
+  topCalls: n,
   pairs: n,
   top: z.array(z.strictObject({ name: tag, count: positive })),
   agy: z.strictObject({ responses: n, calls: n, span: n, days: n }).optional(),

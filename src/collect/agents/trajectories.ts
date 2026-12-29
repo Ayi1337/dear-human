@@ -99,13 +99,15 @@ export async function grok(a: Agent, paths: Paths) {
     const session = basename(dir);
     let users = 0,
       tools = 0,
-      model = "",
       completed = 0;
+    // 会话中途可以换模型，按时间找到每次完成时正在用的那个。
+    const starts: { time: number; model: string }[] = [];
+    const modelAt = (time: number) => (starts.findLast((t) => t.time <= time) ?? starts[0])?.model;
     if (files.has("events.jsonl"))
       await a.lines(join(dir, "events.jsonl"), (r, i) => {
         const time = stamp(r.ts);
         if (r.type === "turn_started") {
-          model = text(r.model_id);
+          if (text(r.model_id)) starts.push({ time, model: text(r.model_id) });
           users++;
           a.record({ time, session, id: "user:" + (r.turn_number ?? i) + ":" + time, user: 1 });
         } else if (r.type === "tool_started") {
@@ -126,7 +128,7 @@ export async function grok(a: Agent, paths: Paths) {
         a.record({ session, time, id: "tool:" + (x.toolCallId ?? i), tools: 1 });
       if (x.sessionUpdate === "turn_completed" && object(x.usage)) {
         completed++;
-        completion(a, session, time, String(x.prompt_id ?? x.turn_id ?? i), x.usage, model);
+        completion(a, session, time, String(x.prompt_id ?? x.turn_id ?? i), x.usage, modelAt(time));
       } else if (!completed) {
         const u = meta.usage ?? x._meta?.usage ?? x.usage;
         if (!object(u)) return;
@@ -136,7 +138,7 @@ export async function grok(a: Agent, paths: Paths) {
         if (!snapshots.has(key) || x.prompt_id) snapshots.set(key, { time, u });
       }
     });
-    if (!completed) for (const [id, { time, u }] of snapshots) completion(a, session, time, id, u, model);
+    if (!completed) for (const [id, { time, u }] of snapshots) completion(a, session, time, id, u, modelAt(time));
   }
 }
 

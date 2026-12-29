@@ -751,14 +751,17 @@ export function yearbookFacts(y: Yearbook, a: Annual | undefined, year: number, 
       );
   }
   if (media.mcp && media.servers)
-    add("tools.mcp", media.mcp, "次 MCP 调用", "去重服务及服务和工具的组合数，事件包含轮询。仅对可识别通用服务列名称", {
-      servers: media.servers,
-      pairs: media.pairs,
-      share: share(
-        sum(media.top, (t) => t.count),
-        media.mcp,
-      ),
-    });
+    add(
+      "tools.mcp",
+      media.mcp,
+      "次 MCP 调用",
+      "去重服务及服务和工具的组合数，事件包含轮询。占比取调用最多的三个服务。仅对可识别通用服务列名称",
+      {
+        servers: media.servers,
+        pairs: media.pairs,
+        share: share(media.topCalls, media.mcp),
+      },
+    );
   if (media.claudeReads) {
     scope = "Claude Code · 项目日志";
     add("image.claude", media.claudeReads, "个图片块", "以工具 ID 回连到 Read 的图片结果，只能证明读图");

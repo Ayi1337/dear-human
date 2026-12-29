@@ -130,6 +130,24 @@ function projections(
   }
 }
 
+// 旧日志把退出码放在输出里，可能是对象、JSON 文本，或正文前的几行说明。
+function exitCode(output: unknown): number | undefined {
+  let data = output as Row | undefined;
+  if (typeof output === "string") {
+    const body = output.indexOf("\nOutput:");
+    const line = output.slice(0, Math.max(body, 0)).match(/^(?:Exit code:|Process exited with code) (-?\d+)/m);
+    if (line) return Number(line[1]);
+    if (!output.startsWith("{")) return;
+    try {
+      data = JSON.parse(output);
+    } catch {
+      return;
+    }
+  }
+  const code = data?.metadata?.exit_code;
+  return typeof code === "number" ? code : undefined;
+}
+
 async function parseRollout(path: string, phrases: boolean, projected: Set<string>, stats: Stats): Promise<Rollout> {
   const out: Rollout = { turns: [], charges: [], legacy: [], readings: [] };
   let thread = hash(basename(path).replace(/\.jsonl(\.zst)?$/, "")),
@@ -366,14 +384,14 @@ async function parseRollout(path: string, phrases: boolean, projected: Set<strin
       const record = {
         type: "commandExecution",
         command: text(args.cmd) || text(args.command) || JSON.stringify(args.command),
-        cwd: args.workdir,
+        cwd: args.workdir ?? dir,
       };
       calls.set(p.call_id, record);
       basic.push({ i: current, x: record });
     } else if (!skip && r.type === "response_item" && p.type === "function_call_output" && p.call_id) {
       const rec = calls.get(p.call_id);
-      const exit = p.output?.metadata?.exit_code;
-      if (rec && typeof exit === "number") {
+      const exit = exitCode(p.output);
+      if (rec && exit != null) {
         rec.exitCode = exit;
         rec.status = exit === 0 ? "completed" : "failed";
       }
@@ -390,13 +408,9 @@ async function parseRollout(path: string, phrases: boolean, projected: Set<strin
     )
       return true;
     if (skip) return false;
-    if (
-      /"type"\s*:\s*"(?:reasoning|Reasoning|function_call_output|custom_tool_call_output|AgentMessage|agent_message)"/.test(
-        head,
-      )
-    )
-      return false;
-    return true;
+    // 没有结构化命令事件的旧日志，只能从输出里读退出码。
+    if (/"type"\s*:\s*"function_call_output"/.test(head)) return !!calls.size && !structuredTools && !toolRows.length;
+    return !/"type"\s*:\s*"(?:reasoning|Reasoning|custom_tool_call_output|AgentMessage|agent_message)"/.test(head);
   });
   if (loose && turn && lastTime) finish({}, lastTime, "partial");
   return out;
@@ -437,7 +451,8 @@ export async function codex(
   const paths = ["sessions", "archived_sessions"].flatMap((k) =>
     find(join(root, k), 4, /^rollout-.+\.jsonl(?:\.(?:zstd?|gz))?$/, stats),
   );
-  const hasInputHistory = activity.user.length > 0;
+  // 历史数据库可能只覆盖一部分回合，其余回合的输入从日志里补。
+  const recorded = new Set(activity.user.map((t) => t.key));
   const projection = new Set(pins.keys());
   const projectedThreads = new Set([...pins.values()].map((t) => t.thread));
   const usageByTurn = new Map<string, Usage>(),
@@ -457,7 +472,7 @@ export async function codex(
       // 投影覆盖范围变化后，旧缓存中的缺失回合需要重新解析。
       const fileMatch = basename(path).match(/([a-f\d-]{36})\.jsonl(?:\.zst)?$/i);
       const version = fileMatch ? hash((byThread.get(hash(fileMatch[1])) ?? []).sort().join()) : fallback;
-      const raw = await cache.file(path, "co9-" + Number(phrases) + version, stats, (s) =>
+      const raw = await cache.file(path, "co10-" + Number(phrases) + version, stats, (s) =>
         parseRollout(path, phrases, projection, s),
       );
       if (!raw) continue;
@@ -476,7 +491,7 @@ export async function codex(
         if (!life.has(k)) life.set(k, t);
         if (!pins.has(k) && t.input.length && m.direct) {
           pins.set(k, t);
-          if (!hasInputHistory)
+          if (!recorded.has(k))
             for (const input of t.input)
               if (input.time && period.has(input.time)) activity.user.push({ time: input.time, thread: m.id, key: k });
         }

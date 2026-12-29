@@ -216,7 +216,9 @@ export function chapter(h: Fact): Draft["stories"][number] | undefined {
     case "tools.mcp":
       return item(
         "工具箱里谁最忙？",
-        "Codex 用过 {servers} 个服务里的 {pairs} 种工具。\n最常用的几样，包办了 {share}% 的调用。",
+        v.servers > 3
+          ? "Codex 用过 {servers} 个服务里的 {pairs} 种工具。\n最常用的三个服务，包办了 {share}% 的调用。"
+          : "Codex 用过 {servers} 个服务里的 {pairs} 种工具。\n工具箱不大，抽屉倒是拉得勤。",
       );
     case "image.claude":
       return item("Claude 逛画展", "Claude Code 这一年看了 {n} 次图。\n下回逛画展，可以给它办张年卡。");

@@ -24,7 +24,7 @@ type Entry = {
 const family =
   /^(?:gpt|codex|chatgpt|claude|gemini|grok|deepseek|kimi|glm|qwen[0-9]?|llama|mistral|minimax|composer|o[1-9])(?:[-.]|$)/;
 const part =
-  /^(?:\d{1,8}[obx]?|\d{1,2}b|mini|micro|nano|turbo|codex|opus|sonnet|haiku|fable|pro|max|prime|plus|astra|terra|luna|sol|flash|lite|preview|high|xhigh|low|medium|instant|thinking|reasoner|reasoning|neon|hydrogen|carbon|tiered|latest|auto|review|code|chat|fast|swe|cog|build|image|coder|instruct|exp|v\d+|o\d+|k\d+|r\d+)$/;
+  /^(?:\d{1,8}[obx]?|\d{1,2}b|mini|micro|nano|turbo|codex|opus|sonnet|haiku|fable|pro|max|prime|plus|astra|terra|luna|sol|flash|lite|preview|high|xhigh|low|medium|instant|thinking|reasoner|reasoning|neon|hydrogen|carbon|tiered|latest|auto|review|code|chat|fast|swe|cog|build|image|coder|coding|instruct|exp|oss|spark|air|large|small|vl|omni|next|text|non|maverick|scout|\d{1,2}v|a\d{1,2}b|[korvm]\d+)$/;
 export function modelKey(input: unknown) {
   const name = text(input).trim().split("/").at(-1)?.toLowerCase();
   if (!name || ["unknown", "default", "<synthetic>"].includes(name)) return;
@@ -166,8 +166,10 @@ export class Ledger {
   static combine(history: Ledger, native: Ledger, explicit = false) {
     if (!history.apps.size || !native.apps.size) return;
     const choices: NonNullable<Annual["clientLedgers"]> = {};
+    // 认不出的客户端只会出现在 CC Switch 里，照原样计入，不参与挑选。
+    const unknown = (id: string) => id.startsWith("@");
     for (const id of new Set([...history.apps.keys(), ...native.apps.keys()])) {
-      if (id.startsWith("@")) return;
+      if (unknown(id)) continue;
       const left = history.apps.get(id)?.dates.size ?? 0,
         right = native.apps.get(id)?.dates.size ?? 0;
       choices[id] = right > left ? "native" : "cc-switch";
@@ -175,7 +177,8 @@ export class Ledger {
     if (!explicit && new Set(Object.values(choices)).size < 2) return;
     const out = new Ledger("combined");
     out.clientLedgers = choices;
-    for (const src of [history, native]) out.include(src, (id) => choices[id] === src.name);
+    for (const src of [history, native])
+      out.include(src, (id) => (unknown(id) ? src === history : choices[id] === src.name));
     return out;
   }
   totals() {
