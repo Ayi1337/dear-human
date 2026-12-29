@@ -13,6 +13,10 @@
   把 Codex、Claude Code、Cursor 等 <a href="#支持的工具">22 款工具</a>留在本机的记录，变成一份有点好笑的年度报告。
 </p>
 
+<h3 align="center">
+  <a href="https://ayi1337.github.io/dear-human/">▶ 在线体验完整年报 · Live Demo</a>
+</h3>
+
 <p align="center">
   <a href="package.json"><img src="https://img.shields.io/badge/v-0.1.0-6541ec" alt="v0.1.0"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/Node-%3E%3D22.16-18794e" alt="Node.js ≥ 22.16"></a>
@@ -191,7 +195,7 @@ node dist/cli.js export --dir "报告目录" --page receipt --hide-cost
 
 It reads logs from [22 supported tools](#支持的工具), including Codex, Claude Code, Cursor, Antigravity, Gemini CLI and GitHub Copilot. It can also read CC Switch and Magpie usage records and recover missing Codex and Claude Code usage from the T3 Code cache.
 
-In the demo, three main threads spun up 18 assistants. Two of those assistants were hired by other assistants. That earned the human the title *Cyber Foreman*. [Browse the posters](#年报选页) or play all 11 stories using the fictional [data](examples/sample.json) and [draft](examples/letter.json).
+In the built-in demo, three main threads spun up 18 assistants. Two of those assistants were hired by other assistants. That earned the human the title *Cyber Foreman*. [Browse the posters](#年报选页) or play all 11 stories using the fictional [data](examples/sample.json) and [draft](examples/letter.json).
 
 ### Ask your coding agent
 
